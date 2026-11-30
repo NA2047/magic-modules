@@ -142,13 +142,12 @@ resource "time_sleep" "wait_120_seconds" {
 resource "google_compute_reservation" "gce_reservation" {
   project = google_project.owner_project.project_id
   name = "my-reservation"
-  zone = "us-central1-a"
+  zone = "us-central1-c"
 
   specific_reservation {
     count = 1
     instance_properties {
-      min_cpu_platform = "Intel Cascade Lake"
-      machine_type     = "n2-standard-2"
+      machine_type = "e2-standard-2"
     }
   }
   share_settings {
@@ -245,13 +244,12 @@ resource "time_sleep" "wait_120_seconds" {
 resource "google_compute_reservation" "gce_reservation" {
   project = google_project.owner_project.project_id
   name = "my-reservation"
-  zone = "us-central1-a"
+  zone = "us-central1-c"
 
   specific_reservation {
     count = 1
     instance_properties {
-      min_cpu_platform = "Intel Cascade Lake"
-      machine_type     = "n2-standard-2"
+      machine_type = "e2-standard-2"
     }
   }
   share_settings {
