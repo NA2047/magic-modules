@@ -5740,7 +5740,8 @@ func TestAccContainerCluster_withScaleToZeroConfig(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"deletion_protection", "node_pool"},
 			},
 			{
-				Config: testAccContainerCluster_withScaleToZeroConfig(clusterName, networkName, subnetworkName, true, "600s"),
+				// "10m" exercises Go-duration to proto-duration conversion ("600s") and DurationDiffSuppress.
+				Config: testAccContainerCluster_withScaleToZeroConfig(clusterName, networkName, subnetworkName, true, "10m"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
