@@ -1131,6 +1131,31 @@ func ResourceContainerCluster() *schema.Resource {
 						  Optional:    true,
 						  Description: `Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.`,
 						},
+						"scale_to_zero_config": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							MaxItems:    1,
+							Description: `Configuration for cluster scale-to-zero.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"enabled": {
+										Type:        schema.TypeBool,
+										Optional:    true,
+										Computed:    true,
+										Description: `Specifies whether Cluster Autoscaler should scale down the cluster to 0 nodes when there are no non-system workloads running. Defaults to false on Standard clusters. On Autopilot clusters, scale-to-zero is always enabled and enabled cannot be set to false.`,
+									},
+									"delay": {
+										Type:             schema.TypeString,
+										Optional:         true,
+										Computed:         true,
+										DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+										ValidateFunc:     validateDuration,
+										Description:      `Delay before cluster is scaled down to 0 nodes by Cluster Autoscaler. Must be between 0 seconds and 3 hours, inclusive. Default value is 3 hours. On Standard clusters, delay can only be set when enabled is true.`,
+									},
+								},
+							},
+						},
 					},
 				},
 			},
@@ -6597,6 +6622,7 @@ func expandClusterAutoscaling(configured interface{}, d *schema.ResourceData) *c
 	    Enabled: defaultCCEnabled.(bool),
 	  }
 	}
+	scaleToZeroConfig := expandScaleToZeroConfig(config["scale_to_zero_config"], d)
 	var defaults *container.AutoprovisioningNodePoolDefaults
 	if shouldInclude(d, "cluster_autoscaling.0.auto_provisioning_defaults") {
 		defaults = expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d)
@@ -6605,10 +6631,93 @@ func expandClusterAutoscaling(configured interface{}, d *schema.ResourceData) *c
 		EnableNodeAutoprovisioning:       config["enabled"].(bool),
 		ResourceLimits:                   resourceLimits,
 		DefaultComputeClassConfig:        defaultCCConfig,
+		ScaleToZeroConfig:                scaleToZeroConfig,
 		AutoscalingProfile:               config["autoscaling_profile"].(string),
 		AutoprovisioningNodePoolDefaults: defaults,
 		AutoprovisioningLocations:        tpgresource.ConvertStringArr(config["auto_provisioning_locations"].([]interface{})),
 	}
+}
+
+func formatProtoDuration(s string) string {
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return s
+	}
+	nanos := d.Nanoseconds()
+	secs := nanos / int64(time.Second)
+	rem := nanos % int64(time.Second)
+	if rem == 0 {
+		return fmt.Sprintf("%ds", secs)
+	}
+	if rem < 0 {
+		rem = -rem
+	}
+	frac := strings.TrimRight(fmt.Sprintf("%09d", rem), "0")
+	if nanos < 0 && secs == 0 {
+		return fmt.Sprintf("-0.%ss", frac)
+	}
+	return fmt.Sprintf("%d.%ss", secs, frac)
+}
+
+func expandScaleToZeroConfig(configured interface{}, d *schema.ResourceData) *container.ScaleToZeroConfig {
+	l, ok := configured.([]interface{})
+	if !ok || len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	config := l[0].(map[string]interface{})
+
+	if d != nil {
+		rawConfig := d.GetRawConfig()
+		if !rawConfig.IsNull() && rawConfig.IsKnown() {
+			if !rawConfig.Type().HasAttribute("cluster_autoscaling") {
+				return nil
+			}
+			vCA := rawConfig.GetAttr("cluster_autoscaling")
+			if vCA.IsNull() || !vCA.IsKnown() || vCA.LengthInt() == 0 {
+				return nil
+			}
+			caElem := vCA.Index(cty.NumberIntVal(0))
+			if caElem.IsNull() || !caElem.IsKnown() || !caElem.Type().HasAttribute("scale_to_zero_config") {
+				return nil
+			}
+			vSTZ := caElem.GetAttr("scale_to_zero_config")
+			if vSTZ.IsNull() || !vSTZ.IsKnown() || vSTZ.LengthInt() == 0 {
+				return nil
+			}
+			stzElem := vSTZ.Index(cty.NumberIntVal(0))
+			if stzElem.IsNull() || !stzElem.IsKnown() {
+				return nil
+			}
+
+			stz := &container.ScaleToZeroConfig{}
+			if stzElem.Type().HasAttribute("enabled") {
+				vEnabled := stzElem.GetAttr("enabled")
+				if !vEnabled.IsNull() && vEnabled.IsKnown() {
+					stz.Enabled = config["enabled"].(bool)
+					stz.ForceSendFields = append(stz.ForceSendFields, "Enabled")
+				}
+			}
+			if stzElem.Type().HasAttribute("delay") {
+				vDelay := stzElem.GetAttr("delay")
+				if !vDelay.IsNull() && vDelay.IsKnown() {
+					stz.Delay = formatProtoDuration(config["delay"].(string))
+					stz.ForceSendFields = append(stz.ForceSendFields, "Delay")
+				}
+			}
+			return stz
+		}
+	}
+
+	stz := &container.ScaleToZeroConfig{}
+	if enabled, ok := config["enabled"].(bool); ok {
+		stz.Enabled = enabled
+		stz.ForceSendFields = append(stz.ForceSendFields, "Enabled")
+	}
+	if delay, ok := config["delay"].(string); ok && delay != "" {
+		stz.Delay = formatProtoDuration(delay)
+		stz.ForceSendFields = append(stz.ForceSendFields, "Delay")
+	}
+	return stz
 }
 
 func expandAutoProvisioningDefaults(configured interface{}, d *schema.ResourceData) *container.AutoprovisioningNodePoolDefaults {
@@ -8676,7 +8785,23 @@ func flattenClusterAutoscaling(a *container.ClusterAutoscaling) []map[string]int
 	  r["default_compute_class_enabled"] = a.DefaultComputeClassConfig.Enabled
 	}
 
+	if a.ScaleToZeroConfig != nil {
+		r["scale_to_zero_config"] = flattenScaleToZeroConfig(a.ScaleToZeroConfig)
+	}
+
 	return []map[string]interface{}{r}
+}
+
+func flattenScaleToZeroConfig(stz *container.ScaleToZeroConfig) []map[string]interface{} {
+	if stz == nil {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"enabled": stz.Enabled,
+			"delay":   stz.Delay,
+		},
+	}
 }
 
 func flattenAutoProvisioningDefaults(a *container.AutoprovisioningNodePoolDefaults) []map[string]interface{} {

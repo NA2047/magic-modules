@@ -2004,3 +2004,55 @@ func TestUnitContainerCluster_flattenIPAllocationPolicy(t *testing.T) {
 		})
 	}
 }
+
+func TestScaleToZeroConfigFormatAndFlatten(t *testing.T) {
+	t.Parallel()
+
+	durationCases := []struct {
+		in   string
+		want string
+	}{
+		{"0s", "0s"},
+		{"300s", "300s"},
+		{"5m", "300s"},
+		{"3h", "10800s"},
+		{"3.5s", "3.5s"},
+	}
+	for _, tc := range durationCases {
+		if got := formatProtoDuration(tc.in); got != tc.want {
+			t.Errorf("formatProtoDuration(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+
+	if got := flattenScaleToZeroConfig(nil); got != nil {
+		t.Errorf("flattenScaleToZeroConfig(nil) = %v, want nil", got)
+	}
+
+	flattened := flattenScaleToZeroConfig(&container.ScaleToZeroConfig{
+		Enabled: false,
+		Delay:   "600s",
+	})
+	wantFlattened := []map[string]interface{}{
+		{
+			"enabled": false,
+			"delay":   "600s",
+		},
+	}
+	if diff := cmp.Diff(wantFlattened, flattened); diff != "" {
+		t.Errorf("flattenScaleToZeroConfig mismatch (-want +got):\n%s", diff)
+	}
+
+	expanded := expandScaleToZeroConfig([]interface{}{
+		map[string]interface{}{
+			"enabled": false,
+			"delay":   "5m",
+		},
+	}, nil)
+	b, err := json.Marshal(expanded)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if string(b) != `{"delay":"300s","enabled":false}` {
+		t.Errorf("marshaled ScaleToZeroConfig = %s, want %s", b, `{"delay":"300s","enabled":false}`)
+	}
+}
