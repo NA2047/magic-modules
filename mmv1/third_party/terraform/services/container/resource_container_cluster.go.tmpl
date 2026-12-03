@@ -6666,46 +6666,27 @@ func expandScaleToZeroConfig(configured interface{}, d *schema.ResourceData) *co
 	}
 	config := l[0].(map[string]interface{})
 
+	// scale_to_zero_config and its fields are Optional+Computed, so d.Get also returns values
+	// read back from the server (e.g. enabled = true and delay = 10800s on Autopilot). Only send
+	// the block, and each field within it, when it is explicitly set in raw config. Otherwise
+	// Autopilot configs that only set delay would send enabled = false (rejected by GKE), Standard
+	// configs that set enabled = false would send a stale delay (also rejected), and unrelated
+	// cluster_autoscaling updates on GKE versions without scale-to-zero support would fail.
 	if d != nil {
-		rawConfig := d.GetRawConfig()
-		if !rawConfig.IsNull() && rawConfig.IsKnown() {
-			if !rawConfig.Type().HasAttribute("cluster_autoscaling") {
-				return nil
-			}
-			vCA := rawConfig.GetAttr("cluster_autoscaling")
-			if vCA.IsNull() || !vCA.IsKnown() || vCA.LengthInt() == 0 {
-				return nil
-			}
-			caElem := vCA.Index(cty.NumberIntVal(0))
-			if caElem.IsNull() || !caElem.IsKnown() || !caElem.Type().HasAttribute("scale_to_zero_config") {
-				return nil
-			}
-			vSTZ := caElem.GetAttr("scale_to_zero_config")
-			if vSTZ.IsNull() || !vSTZ.IsKnown() || vSTZ.LengthInt() == 0 {
-				return nil
-			}
-			stzElem := vSTZ.Index(cty.NumberIntVal(0))
-			if stzElem.IsNull() || !stzElem.IsKnown() {
-				return nil
-			}
-
-			stz := &container.ScaleToZeroConfig{}
-			if stzElem.Type().HasAttribute("enabled") {
-				vEnabled := stzElem.GetAttr("enabled")
-				if !vEnabled.IsNull() && vEnabled.IsKnown() {
-					stz.Enabled = config["enabled"].(bool)
-					stz.ForceSendFields = append(stz.ForceSendFields, "Enabled")
-				}
-			}
-			if stzElem.Type().HasAttribute("delay") {
-				vDelay := stzElem.GetAttr("delay")
-				if !vDelay.IsNull() && vDelay.IsKnown() {
-					stz.Delay = formatProtoDuration(config["delay"].(string))
-					stz.ForceSendFields = append(stz.ForceSendFields, "Delay")
-				}
-			}
-			return stz
+		stzPath := cty.GetAttrPath("cluster_autoscaling").IndexInt(0).GetAttr("scale_to_zero_config").IndexInt(0)
+		if val, diags := d.GetRawConfigAt(stzPath); diags.HasError() || val.IsNull() || !val.IsKnown() {
+			return nil
 		}
+		stz := &container.ScaleToZeroConfig{}
+		if val, diags := d.GetRawConfigAt(stzPath.GetAttr("enabled")); !diags.HasError() && !val.IsNull() && val.IsKnown() {
+			stz.Enabled = val.True()
+			stz.ForceSendFields = append(stz.ForceSendFields, "Enabled")
+		}
+		if val, diags := d.GetRawConfigAt(stzPath.GetAttr("delay")); !diags.HasError() && !val.IsNull() && val.IsKnown() {
+			stz.Delay = formatProtoDuration(val.AsString())
+			stz.ForceSendFields = append(stz.ForceSendFields, "Delay")
+		}
+		return stz
 	}
 
 	stz := &container.ScaleToZeroConfig{}
