@@ -1,0 +1,170 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+// DELETE soft-deletes integration versions by transitioning state to ARCHIVED.
+if v := res["state"]; v == "ARCHIVED" {
+	return nil, nil
+}
+
+// Normalize unspecified proto3 optional enum value for cloudLoggingDetails.cloudLoggingSeverity
+// so disabling Cloud Logging without specifying severity does not drift.
+if cld, ok := res["cloudLoggingDetails"].(map[string]interface{}); ok {
+	if cld["cloudLoggingSeverity"] == "CLOUD_LOGGING_SEVERITY_UNSPECIFIED" {
+		delete(cld, "cloudLoggingSeverity")
+	}
+	if len(cld) == 0 {
+		delete(res, "cloudLoggingDetails")
+	}
+}
+
+// The API automatically injects server-managed system variables into integrationParameters
+// on every create and update. Filter them out so user-defined parameters round-trip cleanly.
+systemIntegrationParams := map[string]bool{
+	"`ExecutionMode`":       true,
+	"`ErrorInfo`":           true,
+	"`ExecutionId`":         true,
+	"`IntegrationName`":     true,
+	"`Region`":              true,
+	"`ProjectId`":           true,
+	"`X-AppInt-Credentials`": true,
+}
+if rawParams, ok := res["integrationParameters"].([]interface{}); ok {
+	filtered := make([]interface{}, 0, len(rawParams))
+	for _, raw := range rawParams {
+		if m, ok := raw.(map[string]interface{}); ok {
+			if key, _ := m["key"].(string); systemIntegrationParams[key] {
+				continue
+			}
+		}
+		filtered = append(filtered, raw)
+	}
+	if len(filtered) == 0 {
+		delete(res, "integrationParameters")
+	} else {
+		res["integrationParameters"] = filtered
+	}
+}
+
+// Convert taskConfigs[].parameters from API JSON map<string, EventParameter> into a stable
+// slice preserving prior state order (and sorted alphabetically for new/imported keys).
+// Also preserve configured values from state when masked = true (the API replaces masked
+// values with placeholder strings on read).
+if rawTasks, ok := res["taskConfigs"].([]interface{}); ok {
+	config := meta.(*transport_tpg.Config)
+	stateOrder := make(map[string][]string)
+	stateMasked := make(map[string]map[string]map[string]interface{})
+	if stateTasks, ok := d.Get("task_configs").([]interface{}); ok {
+		for _, stRaw := range stateTasks {
+			st, ok := stRaw.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			taskID, _ := st["task_id"].(string)
+			if pList, ok := st["parameters"].([]interface{}); ok {
+				for _, spRaw := range pList {
+					sp, ok := spRaw.(map[string]interface{})
+					if !ok {
+						continue
+					}
+					k, _ := sp["key"].(string)
+					if k != "" {
+						stateOrder[taskID] = append(stateOrder[taskID], k)
+					}
+					if masked, _ := sp["masked"].(bool); masked {
+						if stateMasked[taskID] == nil {
+							stateMasked[taskID] = make(map[string]map[string]interface{})
+						}
+						stateMasked[taskID][k] = sp
+					}
+				}
+			}
+		}
+	}
+
+	for _, rtRaw := range rawTasks {
+		rt, ok := rtRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		taskID, _ := rt["taskId"].(string)
+		params, ok := rt["parameters"].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if len(params) == 0 {
+			delete(rt, "parameters")
+			continue
+		}
+
+		orderedKeys := make([]string, 0, len(params))
+		seen := make(map[string]bool, len(params))
+		for _, k := range stateOrder[taskID] {
+			if _, exists := params[k]; exists && !seen[k] {
+				orderedKeys = append(orderedKeys, k)
+				seen[k] = true
+			}
+		}
+		remaining := make([]string, 0, len(params)-len(orderedKeys))
+		for k := range params {
+			if !seen[k] {
+				remaining = append(remaining, k)
+			}
+		}
+		sort.Strings(remaining)
+		orderedKeys = append(orderedKeys, remaining...)
+
+		byKey := stateMasked[taskID]
+		paramList := make([]interface{}, 0, len(orderedKeys))
+		for _, k := range orderedKeys {
+			pMap, ok := params[k].(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if _, hasKey := pMap["key"]; !hasKey {
+				pMap["key"] = k
+			}
+			if masked, _ := pMap["masked"].(bool); masked && len(byKey) > 0 {
+				if sp, exists := byKey[k]; exists {
+					expandedVal, err := expandIntegrationsIntegrationVersionTaskConfigsParametersValue(sp["value"], d, config)
+					if err != nil {
+						return nil, err
+					}
+					if expandedVal == nil {
+						delete(pMap, "value")
+					} else if evMap, ok := expandedVal.(map[string]interface{}); ok && len(evMap) == 0 {
+						// Masked value in state was an explicit zero value (false, 0, or "");
+						// disambiguate using the API's masked placeholder type.
+						if apiVal, ok := pMap["value"].(map[string]interface{}); ok {
+							maskedStr, _ := apiVal["stringValue"].(string)
+							switch {
+							case maskedStr == "Masked Boolean.":
+								pMap["value"] = map[string]interface{}{"booleanValue": false}
+							case maskedStr == "Masked Double.":
+								pMap["value"] = map[string]interface{}{"doubleValue": float64(0)}
+							case strings.HasPrefix(maskedStr, "Masked String"):
+								pMap["value"] = map[string]interface{}{"stringValue": ""}
+							}
+						}
+					} else {
+						pMap["value"] = expandedVal
+					}
+				}
+			}
+			paramList = append(paramList, pMap)
+		}
+		rt["parameters"] = paramList
+	}
+}
+
+return res, nil

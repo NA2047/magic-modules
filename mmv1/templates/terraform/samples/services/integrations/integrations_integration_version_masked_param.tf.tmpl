@@ -1,0 +1,32 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+  description = "Masked parameter and initial config parameter value test"
+
+  task_configs {
+    task         = "FieldMappingTask"
+    task_id      = "1"
+    display_name = "masked_task"
+
+    parameters {
+      key    = "secret_param"
+      masked = true
+      value {
+        string_value = "my-secret-value"
+      }
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_init\u0060"
+      data_type = "STRING_VALUE"
+      default_value {
+        string_value = "default_init"
+      }
+    }
+    value {
+      string_value = "override_on_create"
+    }
+  }
+}
