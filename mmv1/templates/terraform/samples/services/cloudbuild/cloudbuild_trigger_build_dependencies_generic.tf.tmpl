@@ -1,0 +1,19 @@
+resource "google_cloudbuild_trigger" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloudbuild_trigger_name"}}"
+  location = "us-central1"
+
+  build {
+    step {
+      name = "gcr.io/cloud-builders/gcloud"
+      args = ["version"]
+    }
+
+    dependencies {
+      empty = {{index $.Vars "dep_empty"}}
+      generic_artifact {
+        resource  = "{{index $.Vars "artifact_resource"}}"
+        dest_path = "{{index $.Vars "artifact_dest_path"}}"
+      }
+    }
+  }
+}
