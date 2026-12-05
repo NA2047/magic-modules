@@ -1,0 +1,79 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+
+func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
+	if v == nil {
+		return nil, nil
+	}
+	l := v.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil, nil
+	}
+	raw := l[0]
+	original := raw.(map[string]interface{})
+	transformed := make(map[string]interface{})
+
+	if val, ok := original["string_value"].(string); ok && val != "" {
+		transformed["stringValue"] = val
+	}
+	if val, ok := original["int_value"].(string); ok && val != "" {
+		transformed["intValue"] = val
+	}
+	if val, ok := original["double_value"].(float64); ok && val != 0 {
+		transformed["doubleValue"] = val
+	}
+	if val, ok := original["json_value"].(string); ok && val != "" {
+		transformed["jsonValue"] = val
+	}
+	if arr, ok := original["string_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		arrMap := arr[0].(map[string]interface{})
+		if vals, ok := arrMap["string_values"].([]interface{}); ok && len(vals) > 0 {
+			transformed["stringArray"] = map[string]interface{}{
+				"stringValues": vals,
+			}
+		}
+	}
+	if arr, ok := original["int_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		arrMap := arr[0].(map[string]interface{})
+		if vals, ok := arrMap["int_values"].([]interface{}); ok && len(vals) > 0 {
+			transformed["intArray"] = map[string]interface{}{
+				"intValues": vals,
+			}
+		}
+	}
+	if arr, ok := original["double_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		arrMap := arr[0].(map[string]interface{})
+		if vals, ok := arrMap["double_values"].([]interface{}); ok && len(vals) > 0 {
+			transformed["doubleArray"] = map[string]interface{}{
+				"doubleValues": vals,
+			}
+		}
+	}
+	if arr, ok := original["boolean_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		arrMap := arr[0].(map[string]interface{})
+		if vals, ok := arrMap["boolean_values"].([]interface{}); ok && len(vals) > 0 {
+			transformed["booleanArray"] = map[string]interface{}{
+				"booleanValues": vals,
+			}
+		}
+	}
+	// ValueType is a protobuf oneof. Send booleanValue when true, or when false
+	// and no other oneof field is populated in this value block.
+	if val, ok := original["boolean_value"].(bool); ok {
+		if val || len(transformed) == 0 {
+			transformed["booleanValue"] = val
+		}
+	}
+
+	return transformed, nil
+}

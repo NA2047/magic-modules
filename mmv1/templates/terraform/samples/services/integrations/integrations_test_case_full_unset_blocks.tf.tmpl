@@ -1,0 +1,30 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location                    = "{{index $.Vars "location"}}"
+  integration                 = "{{index $.Vars "integration"}}"
+  version                     = "{{index $.Vars "version"}}"
+  display_name                = "{{index $.ResourceIdVars "test_case_name"}}-updated"
+  description                 = "Updated test case description"
+  trigger_id                  = "api_trigger/trigger2"
+  database_persistence_policy = "DATABASE_PERSISTENCE_ASYNC"
+
+  test_input_parameters {
+    key = "no_default_val"
+  }
+
+  test_task_configs {
+    task_number = "1"
+    task        = "FieldMappingTask"
+
+    mock_config {
+      parameters {
+        key = "no_mock_val"
+      }
+    }
+
+    assertions {
+      parameter {
+        key = "no_assert_val"
+      }
+    }
+  }
+}

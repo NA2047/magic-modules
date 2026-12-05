@@ -1,0 +1,42 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location                    = "{{index $.Vars "location"}}"
+  integration                 = "{{index $.Vars "integration"}}"
+  version                     = "{{index $.Vars "version"}}"
+  display_name                = "{{index $.ResourceIdVars "test_case_name"}}-updated"
+  description                 = "Updated test case description"
+  trigger_id                  = "api_trigger/trigger2"
+  database_persistence_policy = "DATABASE_PERSISTENCE_ASYNC"
+
+  test_input_parameters {
+    key = "keep_str_param"
+    default_value {
+      string_value = "only-str"
+    }
+  }
+
+  test_task_configs {
+    task_number = "1"
+    task        = "FieldMappingTask"
+
+    mock_config {
+      mock_strategy = "SPECIFIC_MOCK_STRATEGY"
+
+      parameters {
+        key = "keep_mock_str"
+        value {
+          string_value = "only-mock-str"
+        }
+      }
+    }
+
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "keep_assert_str"
+        value {
+          string_value = "only-assert-str"
+        }
+      }
+    }
+  }
+}

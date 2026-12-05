@@ -1,0 +1,271 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location                    = "{{index $.Vars "location"}}"
+  integration                 = "{{index $.Vars "integration"}}"
+  version                     = "{{index $.Vars "version"}}"
+  display_name                = "{{index $.ResourceIdVars "test_case_name"}}-updated"
+  description                 = "Updated test case description"
+  trigger_id                  = "api_trigger/trigger2"
+  database_persistence_policy = "DATABASE_PERSISTENCE_ASYNC"
+
+  test_input_parameters {
+    key                 = "int_param_updated"
+    data_type           = "INT_VALUE"
+    searchable          = false
+    input_output_type   = "IN_OUT"
+    is_transient        = false
+    producer            = "2_1"
+    contains_large_data = false
+    masked              = false
+    description         = "Updated int parameter"
+    default_value {
+      int_value = "84"
+    }
+  }
+
+  test_input_parameters {
+    key = "str_param_updated"
+    default_value {
+      string_value = "updated"
+    }
+  }
+
+  test_input_parameters {
+    key = "double_param_updated"
+    default_value {
+      double_value = 6.28
+    }
+  }
+
+  test_input_parameters {
+    key = "bool_param_updated"
+    default_value {
+      boolean_value = false
+    }
+  }
+
+  test_input_parameters {
+    key         = "json_param_updated"
+    json_schema = jsonencode({ type = "array" })
+    default_value {
+      json_value = jsonencode({ key = "value2" })
+    }
+  }
+
+  test_input_parameters {
+    key = "string_array_param_updated"
+    default_value {
+      string_array {
+        string_values = ["c", "d"]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key = "int_array_param_updated"
+    default_value {
+      int_array {
+        int_values = ["3", "4"]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key = "double_array_param_updated"
+    default_value {
+      double_array {
+        double_values = [3.5, 4.5]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key = "boolean_array_param_updated"
+    default_value {
+      boolean_array {
+        boolean_values = [false, true]
+      }
+    }
+  }
+
+  test_task_configs {
+    task_number = "2"
+    task        = "SuspensionTask"
+
+    mock_config {
+      mock_strategy = "SPECIFIC_MOCK_STRATEGY"
+
+      parameters {
+        key    = "mock_str_updated"
+        masked = true
+        value {
+          string_value = "mock-updated"
+        }
+      }
+      parameters {
+        key = "mock_int_updated"
+        value {
+          int_value = "20"
+        }
+      }
+      parameters {
+        key = "mock_double_updated"
+        value {
+          double_value = 2.75
+        }
+      }
+      parameters {
+        key = "mock_bool_updated"
+        value {
+          boolean_value = false
+        }
+      }
+      parameters {
+        key = "mock_json_updated"
+        value {
+          json_value = jsonencode({ m = 2 })
+        }
+      }
+      parameters {
+        key = "mock_str_arr_updated"
+        value {
+          string_array {
+            string_values = ["z"]
+          }
+        }
+      }
+      parameters {
+        key = "mock_int_arr_updated"
+        value {
+          int_array {
+            int_values = ["30", "40"]
+          }
+        }
+      }
+      parameters {
+        key = "mock_double_arr_updated"
+        value {
+          double_array {
+            double_values = [2.5, 3.5]
+          }
+        }
+      }
+      parameters {
+        key = "mock_bool_arr_updated"
+        value {
+          boolean_array {
+            boolean_values = [false]
+          }
+        }
+      }
+    }
+
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key    = "assert_str_updated"
+        masked = true
+        value {
+          string_value = "updated-expected"
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_int_updated"
+        value {
+          int_value = "200"
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_double_updated"
+        value {
+          double_value = 4.5
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_bool_updated"
+        value {
+          boolean_value = false
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_json_updated"
+        value {
+          json_value = jsonencode({ a = "c" })
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_str_arr_updated"
+        value {
+          string_array {
+            string_values = ["s2"]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_int_arr_updated"
+        value {
+          int_array {
+            int_values = ["6"]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_double_arr_updated"
+        value {
+          double_array {
+            double_values = [5.5]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_bool_arr_updated"
+        value {
+          boolean_array {
+            boolean_values = [true]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_CONDITION"
+      condition          = "$str_param$ = \"updated\""
+    }
+    assertions {
+      assertion_strategy = "ASSERT_FAILED_EXECUTION"
+      retry_count        = 3
+    }
+  }
+
+  test_task_configs {
+    task_number = "1"
+    task        = "FieldMappingTask"
+
+    mock_config {
+      mock_strategy     = "FAILURE_MOCK_STRATEGY"
+      failed_executions = "3"
+    }
+  }
+}
