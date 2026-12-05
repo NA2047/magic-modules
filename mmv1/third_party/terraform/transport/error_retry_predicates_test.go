@@ -465,3 +465,32 @@ func TestIsResourceManagerBoundaryRetryableError(t *testing.T) {
 		})
 	}
 }
+
+func TestIsIntegrationConnectorsEventSubscriptionTransientError(t *testing.T) {
+	cases := map[string]struct {
+		err      error
+		expected bool
+	}{
+		"transient internal LRO error": {
+			err:      fmt.Errorf("Error waiting to create EventSubscription: Error waiting for Creating EventSubscription: Error code 13, message: an internal error has occurred"),
+			expected: true,
+		},
+		"invalid argument LRO error": {
+			err:      fmt.Errorf("Error waiting to create EventSubscription: Error waiting for Creating EventSubscription: Error code 3, message: invalid argument"),
+			expected: false,
+		},
+		"nil error": {
+			err:      nil,
+			expected: false,
+		},
+	}
+
+	for tn, tc := range cases {
+		t.Run(tn, func(t *testing.T) {
+			isRetryable, _ := IsIntegrationConnectorsEventSubscriptionTransientError(tc.err)
+			if isRetryable != tc.expected {
+				t.Errorf("IsIntegrationConnectorsEventSubscriptionTransientError(%v) = %v, want %v", tc.err, isRetryable, tc.expected)
+			}
+		})
+	}
+}

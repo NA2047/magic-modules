@@ -757,3 +757,13 @@ func IsResourceManagerBoundaryRetryableError(err error) (bool, string) {
 	}
 	return false, ""
 }
+
+// Retry when creating or updating an Integration Connectors EventSubscription fails
+// with a transient internal LRO error (code 13), which can occur immediately after
+// the parent connection transitions to ACTIVE while eventing infrastructure settles.
+func IsIntegrationConnectorsEventSubscriptionTransientError(err error) (bool, string) {
+	if err != nil && strings.Contains(err.Error(), "Error code 13, message: an internal error has occurred") {
+		return true, "Waiting for Integration Connectors EventSubscription transient internal error"
+	}
+	return false, ""
+}
