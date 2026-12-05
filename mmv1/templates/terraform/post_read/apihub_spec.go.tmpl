@@ -1,0 +1,20 @@
+// GetSpec omits inline contents (INPUT_ONLY on GetSpec). Fetch them via
+// GetSpecContents (:contents) when the spec does not use source_uri so drift
+// detection and terraform import work for inline specs.
+if srcURI, _ := res["sourceUri"].(string); srcURI == "" {
+	contentsURL := url + ":contents"
+	contentsRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   billingProject,
+		RawURL:    contentsURL,
+		UserAgent: userAgent,
+		Headers:   headers,
+	})
+	if err != nil {
+		return fmt.Errorf("Error reading Spec contents %q: %w", d.Id(), err)
+	}
+	if len(contentsRes) > 0 {
+		res["contents"] = contentsRes
+	}
+}
