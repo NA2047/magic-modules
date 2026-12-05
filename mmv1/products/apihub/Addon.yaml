@@ -22,6 +22,9 @@ references:
     Manage add-ons: https://cloud.google.com/apigee/docs/apihub/manage-add-ons
   api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.addons
 docs:
+  note: |-
+    An API Hub instance (`google_apihub_api_hub_instance`) must already exist
+    in the project and location.
 id_format: 'projects/{{project}}/locations/{{location}}/addons/{{addon_id}}'
 base_url: 'projects/{{project}}/locations/{{location}}/addons/{{addon_id}}'
 self_link: 'projects/{{project}}/locations/{{location}}/addons/{{addon_id}}'
@@ -60,54 +63,53 @@ custom_code:
   constants: templates/terraform/constants/apihub_addon.go.tmpl
   pre_create: templates/terraform/pre_create/apihub_addon.go.tmpl
 samples:
+  # Addons require an API Hub instance in the project. Both samples use
+  # BootstrapApihubInstanceProject to share one persistent bootstrapped project
+  # and instance per test environment.
   - name: apihub_addon_basic
     primary_resource_id: apihub_addon_basic
-    external_providers: ["time"]
     steps:
       - name: apihub_addon_basic
         resource_id_vars:
           addon_id: system-specboost
-          project_id: apihub-proj
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
+        vars:
+          project: null
+          enabled: true
         test_vars_overrides:
           addon_id: '"system-specboost"'
-      - name: apihub_addon_update
+          project: BootstrapApihubInstanceProject(t)
+      - name: apihub_addon_basic
         resource_id_vars:
           addon_id: system-specboost
-          project_id: apihub-proj
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
+        vars:
+          project: null
+          enabled: false
         test_vars_overrides:
           addon_id: '"system-specboost"'
+          project: BootstrapApihubInstanceProject(t)
   - name: apihub_addon_gateway_plugin
     primary_resource_id: apihub_addon_gateway_plugin
-    external_providers: ["time"]
     steps:
       - name: apihub_addon_gateway_plugin
         resource_id_vars:
           addon_id: system-advanced-api-security
           plugin_instance_id: edge-plugin-instance
           source_project_id: edge-org
-          project_id: apihub-proj
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
+        vars:
+          project: null
         test_vars_overrides:
           addon_id: '"system-advanced-api-security"'
+          project: BootstrapApihubInstanceProject(t)
       - name: apihub_addon_gateway_plugin_update
         resource_id_vars:
           addon_id: system-advanced-api-security
           plugin_instance_id: edge-plugin-instance
           source_project_id: edge-org
-          project_id: apihub-proj
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
+        vars:
+          project: null
         test_vars_overrides:
           addon_id: '"system-advanced-api-security"'
+          project: BootstrapApihubInstanceProject(t)
 parameters:
   - name: location
     type: String
