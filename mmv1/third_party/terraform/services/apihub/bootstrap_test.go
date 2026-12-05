@@ -22,8 +22,9 @@ const (
 )
 
 var (
-	bootstrapApihubMu    sync.Mutex
-	bootstrapApihubCache = make(map[string]string)
+	bootstrapApihubMu            sync.Mutex
+	bootstrapApihubCache         = make(map[string]string)
+	bootstrapApihubSysAttrsReady = make(map[string]bool)
 )
 
 func bootstrapApihubProjectID() string {
@@ -34,6 +35,9 @@ func bootstrapApihubProjectID() string {
 // BootstrapApihubInstanceProject returns a persistent isolated test project
 // with an ACTIVE API Hub instance in us-central1, creating the project, host
 // project registration, and instance on first use.
+//
+// When not running in VCR mode, if the configured test project already has an
+// ACTIVE API Hub instance in us-central1, that project is reused directly.
 //
 // Creating a new API Hub instance takes 25-60+ minutes and an instance cannot
 // be deleted independently of its project, so reusing one persistent project
@@ -58,6 +62,13 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 		return project
 	}
 
+	if os.Getenv("VCR_MODE") == "" {
+		if envProject := envvar.GetTestProjectFromEnv(); envProject != "" && tryLookupActiveApihubInstance(config, envProject) {
+			bootstrapApihubCache[bootstrapApihubProjectPrefix] = envProject
+			return envProject
+		}
+	}
+
 	p := resourcemanager.BootstrapProject(t, bootstrapApihubProjectPrefix, envvar.GetTestBillingAccountFromEnv(t), []string{"apihub.googleapis.com"})
 	if p == nil {
 		t.Fatal("Bootstrapping failed. Could not bootstrap the isolated API Hub test project.")
@@ -67,6 +78,110 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 
 	bootstrapApihubCache[bootstrapApihubProjectPrefix] = p.ProjectId
 	return p.ProjectId
+}
+
+// BootstrapApihubApiProject returns a project with an ACTIVE API Hub instance
+// and ensures that single-default-value system ENUM attributes used by API
+// update tests (`system-team`, `system-business-unit`) have at least two
+// allowed values available.
+func BootstrapApihubApiProject(t *testing.T) string {
+	t.Helper()
+
+	project := BootstrapApihubInstanceProject(t)
+	if os.Getenv("VCR_MODE") == "REPLAYING" || project == "" {
+		return project
+	}
+
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return project
+	}
+
+	bootstrapApihubMu.Lock()
+	defer bootstrapApihubMu.Unlock()
+
+	if bootstrapApihubSysAttrsReady[project] {
+		return project
+	}
+
+	ensureApihubSystemAttributeAllowedValues(t, config, project, "system-team", []map[string]interface{}{
+		{"id": "example-team", "displayName": "Example Team", "description": "Example team allowed value"},
+		{"id": "example-team-2", "displayName": "Example Team 2", "description": "Second team allowed value for Terraform tests"},
+	})
+	ensureApihubSystemAttributeAllowedValues(t, config, project, "system-business-unit", []map[string]interface{}{
+		{"id": "example-business-unit", "displayName": "Example Business Unit", "description": "Example business unit allowed value"},
+		{"id": "example-business-unit-2", "displayName": "Example Business Unit 2", "description": "Second business unit allowed value for Terraform tests"},
+	})
+
+	bootstrapApihubSysAttrsReady[project] = true
+	return project
+}
+
+func tryLookupActiveApihubInstance(config *transport_tpg.Config, project string) bool {
+	lookupURL := fmt.Sprintf("%sprojects/%s/locations/%s/apiHubInstances:lookup", transport_tpg.BaseUrl(apihub.Product, config), project, bootstrapApihubLocation)
+	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   project,
+		RawURL:    lookupURL,
+		UserAgent: config.UserAgent,
+		Timeout:   30 * time.Second,
+	})
+	if err != nil {
+		return false
+	}
+	inst, ok := res["apiHubInstance"].(map[string]interface{})
+	if !ok || inst == nil {
+		return false
+	}
+	state, _ := inst["state"].(string)
+	return state == "ACTIVE"
+}
+
+func ensureApihubSystemAttributeAllowedValues(t *testing.T, config *transport_tpg.Config, project, attributeID string, requiredValues []map[string]interface{}) {
+	t.Helper()
+
+	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
+	attrURL := fmt.Sprintf("%sprojects/%s/locations/%s/attributes/%s", baseURL, project, bootstrapApihubLocation, attributeID)
+	res, err := apihubBootstrapRequest(config, project, "GET", attrURL, nil)
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error getting API Hub system attribute %s in %s: %s", attributeID, project, err)
+	}
+
+	existingIDs := make(map[string]bool)
+	var updatedValues []interface{}
+	if rawVals, ok := res["allowedValues"].([]interface{}); ok {
+		for _, raw := range rawVals {
+			updatedValues = append(updatedValues, raw)
+			if m, ok := raw.(map[string]interface{}); ok {
+				if id, ok := m["id"].(string); ok {
+					existingIDs[id] = true
+				}
+			}
+		}
+	}
+
+	changed := false
+	for _, reqVal := range requiredValues {
+		id := reqVal["id"].(string)
+		if !existingIDs[id] {
+			updatedValues = append(updatedValues, reqVal)
+			existingIDs[id] = true
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+
+	patchURL := attrURL + "?updateMask=allowed_values"
+	log.Printf("[DEBUG] Updating API Hub system attribute %s in %s to ensure test allowed values", attributeID, project)
+	_, err = apihubBootstrapRequest(config, project, "PATCH", patchURL, map[string]interface{}{
+		"allowedValues": updatedValues,
+	})
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error updating API Hub system attribute %s in %s: %s", attributeID, project, err)
+	}
 }
 
 func ensureApihubInstance(t *testing.T, config *transport_tpg.Config, project string) {
