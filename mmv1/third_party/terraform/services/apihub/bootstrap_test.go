@@ -36,9 +36,6 @@ func bootstrapApihubProjectID() string {
 // with an ACTIVE API Hub instance in us-central1, creating the project, host
 // project registration, and instance on first use.
 //
-// When not running in VCR mode, if the configured test project already has an
-// ACTIVE API Hub instance in us-central1, that project is reused directly.
-//
 // Creating a new API Hub instance takes 25-60+ minutes and an instance cannot
 // be deleted independently of its project, so reusing one persistent project
 // per test environment avoids provisioning a new project and instance on every
@@ -60,13 +57,6 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 
 	if project, ok := bootstrapApihubCache[bootstrapApihubProjectPrefix]; ok {
 		return project
-	}
-
-	if os.Getenv("VCR_MODE") == "" {
-		if envProject := envvar.GetTestProjectFromEnv(); envProject != "" && tryLookupActiveApihubInstance(config, envProject) {
-			bootstrapApihubCache[bootstrapApihubProjectPrefix] = envProject
-			return envProject
-		}
 	}
 
 	p := resourcemanager.BootstrapProject(t, bootstrapApihubProjectPrefix, envvar.GetTestBillingAccountFromEnv(t), []string{"apihub.googleapis.com"})
@@ -117,27 +107,6 @@ func BootstrapApihubApiProject(t *testing.T) string {
 	return project
 }
 
-func tryLookupActiveApihubInstance(config *transport_tpg.Config, project string) bool {
-	lookupURL := fmt.Sprintf("%sprojects/%s/locations/%s/apiHubInstances:lookup", transport_tpg.BaseUrl(apihub.Product, config), project, bootstrapApihubLocation)
-	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    lookupURL,
-		UserAgent: config.UserAgent,
-		Timeout:   30 * time.Second,
-	})
-	if err != nil {
-		return false
-	}
-	inst, ok := res["apiHubInstance"].(map[string]interface{})
-	if !ok || inst == nil {
-		return false
-	}
-	state, _ := inst["state"].(string)
-	return state == "ACTIVE"
-}
-
 func ensureApihubSystemAttributeAllowedValues(t *testing.T, config *transport_tpg.Config, project, attributeID string, requiredValues []map[string]interface{}) {
 	t.Helper()
 
@@ -174,7 +143,7 @@ func ensureApihubSystemAttributeAllowedValues(t *testing.T, config *transport_tp
 		return
 	}
 
-	patchURL := attrURL + "?updateMask=allowed_values"
+	patchURL := attrURL + "?updateMask=allowedValues"
 	log.Printf("[DEBUG] Updating API Hub system attribute %s in %s to ensure test allowed values", attributeID, project)
 	_, err = apihubBootstrapRequest(config, project, "PATCH", patchURL, map[string]interface{}{
 		"allowedValues": updatedValues,

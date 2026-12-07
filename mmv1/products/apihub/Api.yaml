@@ -34,6 +34,8 @@ update_mask: true
 update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/apis/{{api_id}}
+sweeper:
+  query_string: "?force=true"
 samples:
   - name: apihub_api_basic
     primary_resource_id: default
@@ -557,9 +559,7 @@ properties:
         - name: sourceType
           type: String
           output: true
-          description: |-
-            The type of the source. Possible values are
-            `SOURCE_TYPE_UNSPECIFIED` and `PLUGIN`.
+          description: The type of the source, such as `PLUGIN`.
         - name: originalResourceId
           type: String
           output: true
