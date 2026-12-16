@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	sqladmin "google.golang.org/api/sqladmin/v1beta4"
 )
 
 func TestMaintenanceVersionDiffSuppress(t *testing.T) {
@@ -390,6 +391,7 @@ func TestBlueGreenDeployment_SkipGreenComparisonFields(t *testing.T) {
 		"replica_configuration",
 		"replica_names",
 		"replication_cluster",
+		"settings.0.database_replication_enabled",
 	}
 
 	for _, field := range requiredSkipFields {
@@ -529,5 +531,127 @@ func TestBlueGreenDeployment_CompareConfiguredField_SensitiveRedaction(t *testin
 		if strings.Contains(joinedMismatches, secret) {
 			t.Errorf("security violation: plaintext secret %q leaked in mismatches: %s", secret, joinedMismatches)
 		}
+	}
+}
+
+func TestRawConfigBoolInSettings(t *testing.T) {
+	res := &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"settings": {
+				Type:     schema.TypeList,
+				Optional: true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"database_replication_enabled": {
+							Type:     schema.TypeBool,
+							Optional: true,
+							Computed: true,
+						},
+					},
+				},
+			},
+		},
+	}
+
+	makeData := func(rawConfig cty.Value) *schema.ResourceData {
+		return res.Data(&terraform.InstanceState{
+			RawConfig: rawConfig,
+		})
+	}
+
+	cases := map[string]struct {
+		rd      *schema.ResourceData
+		wantVal bool
+		wantOk  bool
+	}{
+		"nil ResourceData returns unset": {
+			rd:      nil,
+			wantVal: false,
+			wantOk:  false,
+		},
+		"null raw config returns unset": {
+			rd:      makeData(cty.NullVal(cty.EmptyObject)),
+			wantVal: false,
+			wantOk:  false,
+		},
+		"omitted database_replication_enabled returns unset": {
+			rd: makeData(cty.ObjectVal(map[string]cty.Value{
+				"settings": cty.ListVal([]cty.Value{
+					cty.ObjectVal(map[string]cty.Value{
+						"database_replication_enabled": cty.NullVal(cty.Bool),
+					}),
+				}),
+			})),
+			wantVal: false,
+			wantOk:  false,
+		},
+		"unknown database_replication_enabled returns unset": {
+			rd: makeData(cty.ObjectVal(map[string]cty.Value{
+				"settings": cty.ListVal([]cty.Value{
+					cty.ObjectVal(map[string]cty.Value{
+						"database_replication_enabled": cty.UnknownVal(cty.Bool),
+					}),
+				}),
+			})),
+			wantVal: false,
+			wantOk:  false,
+		},
+		"explicit true returns (true, true)": {
+			rd: makeData(cty.ObjectVal(map[string]cty.Value{
+				"settings": cty.ListVal([]cty.Value{
+					cty.ObjectVal(map[string]cty.Value{
+						"database_replication_enabled": cty.True,
+					}),
+				}),
+			})),
+			wantVal: true,
+			wantOk:  true,
+		},
+		"explicit false returns (false, true)": {
+			rd: makeData(cty.ObjectVal(map[string]cty.Value{
+				"settings": cty.ListVal([]cty.Value{
+					cty.ObjectVal(map[string]cty.Value{
+						"database_replication_enabled": cty.False,
+					}),
+				}),
+			})),
+			wantVal: false,
+			wantOk:  true,
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			gotVal, gotOk := rawConfigBoolInSettings(tc.rd, "database_replication_enabled")
+			if gotVal != tc.wantVal || gotOk != tc.wantOk {
+				t.Fatalf("rawConfigBoolInSettings() = (%t, %t), want (%t, %t)", gotVal, gotOk, tc.wantVal, tc.wantOk)
+			}
+		})
+	}
+}
+
+func TestFlattenConnectionPoolConfig_PoolerCount(t *testing.T) {
+	t.Parallel()
+	nilGot := flattenConnectionPoolConfig(nil)
+	if len(nilGot) != 1 {
+		t.Fatalf("expected 1 element for nil config, got %d", len(nilGot))
+	}
+	nilMap := nilGot[0].(map[string]interface{})
+	if nilMap["pooler_count"] != 0 {
+		t.Fatalf("nil config pooler_count = %v, want 0", nilMap["pooler_count"])
+	}
+
+	cfg := &sqladmin.ConnectionPoolConfig{
+		ConnectionPoolingEnabled: true,
+		PoolerCount:              2,
+	}
+	got := flattenConnectionPoolConfig(cfg)
+	if len(got) != 1 {
+		t.Fatalf("expected 1 element, got %d", len(got))
+	}
+	m := got[0].(map[string]interface{})
+	if m["pooler_count"] != 2 {
+		t.Fatalf("pooler_count = %v, want 2", m["pooler_count"])
 	}
 }

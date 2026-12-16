@@ -508,6 +508,8 @@ forces recreation of the instance, which deletes its data.
 
 * `replication_lag_max_seconds` - (Optional) The acceptable replication lag, in seconds, after which a read replica recreates itself. The lag must persist for at least five minutes before recreation is triggered. This is a replica level field, and must be between `300` (five minutes) and `31536000` (one year).
 
+* `database_replication_enabled` - (Optional) Configuration specific to read replica instances. Indicates whether replication is enabled or not. WARNING: Changing this restarts the instance.
+
 * `node_count` - For a read pool instance, the number of nodes in the read pool. For read pools with auto scaling enabled, this field is read only.
 
 * `pricing_plan` - (Optional) Pricing plan for this instance, can only be `PER_USE`.
@@ -580,6 +582,8 @@ The optional `settings.backup_configuration` subblock supports:
 * `enabled` - (Optional) True if backup configuration is enabled.
 
 * `backup_tier` - (Computed) The backup tier that manages the backups for the instance.
+
+* `transactional_log_storage_state` - (Computed) The storage location of transactional logs used for point-in-time recovery (PITR) for the instance.
 
 * `start_time` - (Optional) `HH:MM` format time indicating when backup
     configuration starts.
@@ -867,6 +871,8 @@ The optional `settings.connection_pool_config` subblock supports:
 
 * `connection_pooling_enabled`: (Optional) True if the manager connection pooling configuration is enabled.
 
+* `pooler_count` - (Computed) The number of running poolers per instance.
+
 The optional `settings.connection_pool_config.flags` sublist supports:
 
 * `name` - (Required) Name of the flag.
@@ -979,6 +985,10 @@ performing filtering in a Terraform config.
 
 * `settings.version` - Used to make sure changes to the `settings` block are
     atomic.
+
+* `settings.backup_configuration.transactional_log_storage_state` - (Output) The storage location of transactional logs used for point-in-time recovery (PITR) for the instance.
+
+* `settings.connection_pool_config.pooler_count` - (Output) The number of running poolers per instance.
 
 * `settings.0.effective_availability_type` - (Computed) The availability type of
   the Cloud SQL instance, high availability (REGIONAL) or single zone
