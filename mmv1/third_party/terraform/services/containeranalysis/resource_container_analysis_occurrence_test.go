@@ -1,21 +1,26 @@
 package containeranalysis_test
 
 import (
+	"crypto/sha512"
 	"encoding/base64"
 	"fmt"
 	"io/ioutil"
+	"net/http"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/binaryauthorization"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/containeranalysis"
+	"github.com/hashicorp/terraform-provider-google/google/services/containeranalysis"
 	"github.com/hashicorp/terraform-provider-google/google/services/kms"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 
-	"crypto/sha512"
-
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"google.golang.org/api/cloudkms/v1"
 )
 
@@ -282,4 +287,328 @@ resource "google_container_analysis_occurrence" "occurrence" {
   }
 }
 `, params)
+}
+
+func bootstrapContainerAnalysisBuildNote(t *testing.T) string {
+	t.Helper()
+
+	projectID := envvar.GetTestProjectFromEnv()
+	noteId := "tf-bootstrap-build-note"
+	noteName := fmt.Sprintf("projects/%s/notes/%s", projectID, noteId)
+
+	if os.Getenv("VCR_PATH") != "" && os.Getenv("VCR_MODE") == "REPLAYING" {
+		return noteName
+	}
+
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return ""
+	}
+
+	transport_tpg.MutexStore.Lock(noteName)
+	defer transport_tpg.MutexStore.Unlock(noteName)
+
+	baseUrl := transport_tpg.BaseUrl(containeranalysis.Product, config)
+	getUrl := fmt.Sprintf("%s%s", baseUrl, noteName)
+	_, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   projectID,
+		RawURL:    getUrl,
+		UserAgent: config.UserAgent,
+		Headers:   make(http.Header),
+	})
+	if err == nil {
+		return noteName
+	}
+	if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+		t.Fatalf("Error checking bootstrapped Container Analysis build note %q: %s", noteName, err)
+	}
+
+	createUrl := fmt.Sprintf("%sprojects/%s/notes?noteId=%s", baseUrl, projectID, noteId)
+	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   projectID,
+		RawURL:    createUrl,
+		UserAgent: config.UserAgent,
+		Body: map[string]interface{}{
+			"build": map[string]interface{}{
+				"builderVersion": "builder-v1",
+			},
+		},
+		Headers: make(http.Header),
+	})
+	if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 409) {
+		t.Fatalf("Error creating bootstrapped Container Analysis build note %q: %s", noteName, err)
+	}
+
+	return noteName
+}
+
+func testAccCheckContainerAnalysisOccurrenceDestroyProducer(t *testing.T) func(s *terraform.State) error {
+	return func(s *terraform.State) error {
+		for name, rs := range s.RootModule().Resources {
+			if rs.Type != "google_container_analysis_occurrence" {
+				continue
+			}
+			if strings.HasPrefix(name, "data.") {
+				continue
+			}
+
+			config := acctest.GoogleProviderConfig(t)
+
+			url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(containeranalysis.Product, config)+"projects/{{project}}/occurrences/{{name}}")
+			if err != nil {
+				return err
+			}
+
+			billingProject := ""
+			if config.BillingProject != "" {
+				billingProject = config.BillingProject
+			}
+
+			_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+				Config:    config,
+				Method:    "GET",
+				Project:   billingProject,
+				RawURL:    url,
+				UserAgent: config.UserAgent,
+			})
+			if err == nil {
+				return fmt.Errorf("ContainerAnalysisOccurrence still exists at %s", url)
+			}
+		}
+
+		return nil
+	}
+}
+
+func TestAccContainerAnalysisOccurrence_buildProvenanceUpdate(t *testing.T) {
+	t.Parallel()
+
+	noteName := bootstrapContainerAnalysisBuildNote(t)
+	if noteName == "" {
+		return
+	}
+
+	randomSuffix := acctest.RandString(t, 10)
+	context := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"note_name":     noteName,
+		"image_url":     fmt.Sprintf("https://gcr.io/%s/tf-test-build-%s@sha256:3593cd4ac7d782d460dc86ba9870a3beaf81c8f5cdbcc8880bf9a5ef6af10c5a", envvar.GetTestProjectFromEnv(), randomSuffix),
+		"project_id":    envvar.GetTestProjectFromEnv(),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerAnalysisOccurrenceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerAnalysisOccurrence_buildProvenanceFull(context),
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccContainerAnalysisOccurrence_buildProvenanceUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_analysis_occurrence.occurrence", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccContainerAnalysisOccurrence_buildProvenanceUnsetRest(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_analysis_occurrence.occurrence", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccContainerAnalysisOccurrence_buildProvenanceUnsetFirst(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_analysis_occurrence.occurrence", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccContainerAnalysisOccurrence_buildProvenanceMinimal(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_analysis_occurrence.occurrence", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccContainerAnalysisOccurrence_buildProvenanceFull(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "%{image_url}"
+  note_name    = "%{note_name}"
+  remediation  = "initial remediation"
+
+  build {
+    provenance {
+      id              = "build-id-1-%{random_suffix}"
+      project_id      = "%{project_id}"
+      builder_version = "builder-v1"
+      creator         = "builder1@example.com"
+      logs_uri        = "https://example.com/logs/build-1"
+      trigger_id      = "trigger-1"
+      create_time     = "2026-01-01T00:00:00Z"
+      start_time      = "2026-01-01T00:01:00Z"
+      end_time        = "2026-01-01T00:02:00Z"
+      build_options = {
+        option_one = "value_one"
+        option_two = "value_two"
+      }
+
+      commands {
+        name     = "docker"
+        args     = ["build", "-t", "img:v1", "."]
+        dir      = "/workspace"
+        env      = ["FOO=bar", "BAZ=qux"]
+        id       = "step-1"
+        wait_for = ["step-0"]
+      }
+
+      built_artifacts {
+        checksum = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        id       = "gcr.io/%{project_id}/image@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        names    = ["gcr.io/%{project_id}/image:v1", "gcr.io/%{project_id}/image:latest"]
+      }
+    }
+    provenance_bytes = "e30="
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildProvenanceUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "%{image_url}"
+  note_name    = "%{note_name}"
+  remediation  = "updated remediation"
+
+  build {
+    provenance {
+      id              = "build-id-2-%{random_suffix}"
+      project_id      = "updated-project-%{random_suffix}"
+      builder_version = "builder-v2"
+      creator         = "builder2@example.com"
+      logs_uri        = "https://example.com/logs/build-2"
+      trigger_id      = "trigger-2"
+      create_time     = "2026-02-01T00:00:00Z"
+      start_time      = "2026-02-01T00:01:00Z"
+      end_time        = "2026-02-01T00:02:00Z"
+      build_options = {
+        option_three = "value_three"
+      }
+
+      commands {
+        name     = "make"
+        args     = ["build", "--release"]
+        dir      = "/src"
+        env      = ["MODE=release"]
+        id       = "step-2"
+        wait_for = ["step-1"]
+      }
+
+      built_artifacts {
+        checksum = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+        id       = "gcr.io/%{project_id}/image@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+        names    = ["gcr.io/%{project_id}/image:v2"]
+      }
+    }
+    provenance_bytes = "eyJ2ZXJzaW9uIjoyfQ=="
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildProvenanceUnsetRest(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "%{image_url}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-id-2-%{random_suffix}"
+
+      commands {
+        name = "make"
+      }
+
+      built_artifacts {
+        id = "gcr.io/%{project_id}/image@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildProvenanceUnsetFirst(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "%{image_url}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-id-2-%{random_suffix}"
+
+      built_artifacts {
+        checksum = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildProvenanceMinimal(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "%{image_url}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-id-2-%{random_suffix}"
+    }
+  }
+}
+`, context)
 }

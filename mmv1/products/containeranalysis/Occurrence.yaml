@@ -104,7 +104,9 @@ properties:
       useful for lookup (how to find this attestation if you already
       know the authority and artifact to be verified) and intent (for
       which authority this attestation was intended to sign.
-    required: true
+    exactly_one_of:
+      - attestation
+      - build
     properties:
       - name: serializedPayload
         type: String
@@ -150,3 +152,143 @@ properties:
                 * RFC6920 digest-named SubjectPublicKeyInfo (digest of the DER serialization):
                     * "ni:///sha-256;cD9o9Cq6LG3jD0iKXqEi_vdjJGecm_iXkbqVoScViaU"
               required: true
+  - name: build
+    type: NestedObject
+    description: |
+      Describes a verifiable build.
+    exactly_one_of:
+      - attestation
+      - build
+    properties:
+      - name: provenance
+        type: NestedObject
+        description: |
+          The actual provenance for the build.
+        required: true
+        properties:
+          - name: id
+            type: String
+            description: |
+              Unique identifier of the build.
+            required: true
+          - name: projectId
+            type: String
+            description: |
+              ID of the project.
+          - name: commands
+            type: Array
+            description: |
+              Commands requested by the build.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: name
+                  type: String
+                  description: |
+                    Name of the command, as presented on the command line, or if the
+                    command is packaged as a Docker container, as presented to `docker pull`.
+                  required: true
+                - name: env
+                  type: Array
+                  description: |
+                    Environment variables set before running this command.
+                  item_type:
+                    type: String
+                - name: args
+                  type: Array
+                  description: |
+                    Command-line arguments used when executing this command.
+                  item_type:
+                    type: String
+                - name: dir
+                  type: String
+                  description: |
+                    Working directory (relative to project source root) used when running this
+                    command.
+                - name: id
+                  type: String
+                  description: |
+                    Unique identifier for this command, used in wait_for to reference
+                    this command as a dependency.
+                - name: waitFor
+                  type: Array
+                  description: |
+                    The ID(s) of the command(s) that this command depends on.
+                  item_type:
+                    type: String
+          - name: builtArtifacts
+            type: Array
+            description: |
+              Output of the build.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: checksum
+                  type: String
+                  description: |
+                    Hash or checksum value of a binary, or Docker Registry 2.0 digest of a
+                    container.
+                - name: id
+                  type: String
+                  description: |
+                    Artifact ID, if any; for container images, this will be a URL by digest
+                    like `gcr.io/projectID/imagename@sha256:123456`.
+                - name: names
+                  type: Array
+                  description: |
+                    Related artifact names. This may be the path to a binary or jar file, or in
+                    the case of a container build, the name used to push the container image to
+                    Google Container Registry, as presented to `docker push`. Note that a
+                    single Artifact ID can have multiple names, for example if two tags are
+                    applied to one image.
+                  item_type:
+                    type: String
+          - name: createTime
+            type: Time
+            description: |
+              Time at which the build was created.
+          - name: startTime
+            type: Time
+            description: |
+              Time at which execution of the build was started.
+          - name: endTime
+            type: Time
+            description: |
+              Time at which execution of the build was finished.
+          - name: creator
+            type: String
+            description: |
+              E-mail address of the user who initiated this build. Note that this was the
+              user's e-mail address at the time the build was initiated; this address may
+              not represent the same end-user for all time.
+          - name: logsUri
+            type: String
+            description: |
+              URI where any logs for this provenance were written.
+          - name: triggerId
+            type: String
+            description: |
+              Trigger identifier if the build was triggered automatically; empty if not.
+          - name: buildOptions
+            type: KeyValuePairs
+            description: |
+              Special options applied to this build. This is a catch-all field where
+              build providers can enter any desired additional details.
+          - name: builderVersion
+            type: String
+            description: |
+              Version string of the builder at the time this build was executed.
+      - name: provenanceBytes
+        type: String
+        description: |
+          Serialized JSON representation of the provenance, used in generating the
+          build signature in the corresponding build note. After verifying the
+          signature, `provenance_bytes` can be unmarshalled and compared to the
+          provenance to confirm that it is unchanged. A base64-encoded string
+          representation of the provenance bytes is used for the signature in order
+          to interoperate with openssl which expects this format for signature
+          verification.
+
+          The serialized form is captured both to avoid ambiguity in how the
+          provenance is marshalled to json as well to prevent incompatibilities with
+          future changes.
