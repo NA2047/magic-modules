@@ -27,6 +27,26 @@ if d.HasChange("mongodb_profile.0.host_addresses") {
 if d.HasChange("mongodb_profile.0.additional_options") {
     updateMask = append(updateMask, "mongodbProfile.additionalOptions")
 }
+// service_now_profile and workday_profile are ForceNew at the top level (the API forbids changing profile types)
+// while their child fields remain mutable in-place, so expand and include them in updateMask when modified.
+if d.HasChange("service_now_profile") {
+    serviceNowProfileProp, err := expandDatastreamConnectionProfileServiceNowProfile(d.Get("service_now_profile"), d, config)
+    if err != nil {
+        return err
+    } else if v, ok := d.GetOk("service_now_profile"); !tpgresource.IsEmptyValue(reflect.ValueOf(v)) && (ok || !reflect.DeepEqual(v, serviceNowProfileProp)) {
+        obj["serviceNowProfile"] = serviceNowProfileProp
+    }
+    updateMask = append(updateMask, "serviceNowProfile")
+}
+if d.HasChange("workday_profile") {
+    workdayProfileProp, err := expandDatastreamConnectionProfileWorkdayProfile(d.Get("workday_profile"), d, config)
+    if err != nil {
+        return err
+    } else if v, ok := d.GetOk("workday_profile"); !tpgresource.IsEmptyValue(reflect.ValueOf(v)) && (ok || !reflect.DeepEqual(v, workdayProfileProp)) {
+        obj["workdayProfile"] = workdayProfileProp
+    }
+    updateMask = append(updateMask, "workdayProfile")
+}
 
 // Override the previous setting of updateMask to include state.
 // updateMask is a URL parameter but not present in the schema, so ReplaceVars
