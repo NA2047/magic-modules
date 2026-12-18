@@ -1,0 +1,96 @@
+resource "google_bigtable_instance" "instance" {
+  name = "{{index $.ResourceIdVars "instance_name"}}"
+
+  cluster {
+    cluster_id   = "cluster-1"
+    zone         = "us-central1-b"
+    num_nodes    = 1
+    storage_type = "HDD"
+  }
+
+  deletion_protection = false
+}
+
+resource "google_bigtable_table" "table" {
+  name          = "{{index $.ResourceIdVars "table_name"}}"
+  instance_name = google_bigtable_instance.instance.name
+
+  column_family {
+    family = "cf1"
+  }
+
+  column_family {
+    family = "cf2"
+  }
+}
+
+resource "google_bigtable_schema_bundle" "schema_bundle" {
+  schema_bundle_id = "{{index $.ResourceIdVars "schema_bundle_name"}}"
+  instance         = google_bigtable_instance.instance.name
+  table            = google_bigtable_table.table.name
+
+  proto_schema {
+    proto_descriptors = filebase64("test-fixtures/proto_schema_bundle.pb")
+  }
+}
+
+resource "google_bigquery_job" "{{$.PrimaryResourceId}}" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}"
+
+  query {
+    query             = "SELECT COUNT(*) FROM ext_bt_proto"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_bt_proto"
+      source_format = "BIGTABLE"
+      source_uris = [
+        "https://googleapis.com/bigtable/${google_bigtable_table.table.id}",
+      ]
+
+      bigtable_options {
+        ignore_unspecified_column_families = true
+        read_rowkey_as_string              = true
+        output_column_families_as_json     = false
+
+        column_families {
+          family_id        = "cf1"
+          type             = "JSON"
+          encoding         = "PROTO_BINARY"
+          only_read_latest = true
+
+          proto_config {
+            schema_bundle_id   = google_bigtable_schema_bundle.schema_bundle.schema_bundle_id
+            proto_message_name = "gcloud.bigtable.schema_bundles.test.Author"
+          }
+
+          columns {
+            qualifier_string = "col_proto"
+            field_name       = "author_proto"
+            type             = "JSON"
+            encoding         = "PROTO_BINARY"
+            only_read_latest = true
+
+            proto_config {
+              schema_bundle_id   = google_bigtable_schema_bundle.schema_bundle.schema_bundle_id
+              proto_message_name = "gcloud.bigtable.schema_bundles.test.Author"
+            }
+          }
+
+          columns {
+            qualifier_encoded = "Y29sX2J5dGVz"
+            type              = "STRING"
+            encoding          = "TEXT"
+            only_read_latest  = false
+          }
+        }
+
+        column_families {
+          family_id        = "cf2"
+          only_read_latest = false
+        }
+      }
+    }
+  }
+}

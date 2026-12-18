@@ -1,0 +1,147 @@
+resource "google_bigtable_instance" "instance" {
+  name = "{{index $.ResourceIdVars "instance_name"}}"
+
+  cluster {
+    cluster_id   = "cluster-1"
+    zone         = "us-central1-b"
+    num_nodes    = 1
+    storage_type = "HDD"
+  }
+
+  deletion_protection = false
+}
+
+resource "google_bigtable_table" "table" {
+  name          = "{{index $.ResourceIdVars "table_name"}}"
+  instance_name = google_bigtable_instance.instance.name
+
+  column_family {
+    family = "cf1"
+  }
+
+  column_family {
+    family = "cf2"
+  }
+}
+
+resource "google_bigquery_job" "{{$.PrimaryResourceId}}" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}_json"
+
+  query {
+    query             = "SELECT COUNT(*) FROM ext_bt_json"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_bt_json"
+      source_format = "BIGTABLE"
+      source_uris = [
+        "https://googleapis.com/bigtable/${google_bigtable_table.table.id}",
+      ]
+
+      bigtable_options {
+        ignore_unspecified_column_families = false
+        read_rowkey_as_string              = false
+        output_column_families_as_json     = true
+      }
+    }
+  }
+}
+
+resource "google_bigquery_job" "job_bare" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}_bare"
+
+  query {
+    query             = "SELECT COUNT(*) FROM ext_bt_bare"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_bt_bare"
+      source_format = "BIGTABLE"
+      source_uris = [
+        "https://googleapis.com/bigtable/${google_bigtable_table.table.id}",
+      ]
+    }
+  }
+}
+
+resource "google_bigquery_job" "job_opts_minimal" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}_opts_min"
+
+  query {
+    query             = "SELECT COUNT(*) FROM ext_bt_opts_minimal"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_bt_opts_minimal"
+      source_format = "BIGTABLE"
+      source_uris = [
+        "https://googleapis.com/bigtable/${google_bigtable_table.table.id}",
+      ]
+
+      bigtable_options {
+        column_families {
+          family_id = "cf1"
+        }
+      }
+    }
+  }
+}
+
+resource "google_bigquery_job" "job_col_str_minimal" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}_col_str"
+
+  query {
+    query             = "SELECT COUNT(*) FROM ext_bt_col_str"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_bt_col_str"
+      source_format = "BIGTABLE"
+      source_uris = [
+        "https://googleapis.com/bigtable/${google_bigtable_table.table.id}",
+      ]
+
+      bigtable_options {
+        column_families {
+          family_id = "cf2"
+
+          columns {
+            qualifier_string = "col_minimal"
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "google_bigquery_job" "job_col_enc_minimal" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}_col_enc"
+
+  query {
+    query             = "SELECT COUNT(*) FROM ext_bt_col_enc"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_bt_col_enc"
+      source_format = "BIGTABLE"
+      source_uris = [
+        "https://googleapis.com/bigtable/${google_bigtable_table.table.id}",
+      ]
+
+      bigtable_options {
+        column_families {
+          family_id = "cf2"
+
+          columns {
+            qualifier_encoded = "Y29sX2J5dGVz"
+          }
+        }
+      }
+    }
+  }
+}

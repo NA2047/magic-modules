@@ -198,6 +198,35 @@ samples:
           reservation_name: 'my-reservation'
         test_env_vars:
           project: 'PROJECT_NAME'
+  - name: 'bigquery_job_query_table_definitions_bigtable'
+    primary_resource_id: 'job'
+    # bigtable instance does not use the shared HTTP client, this test creates an instance
+    skip_vcr: true
+    steps:
+      - name: 'bigquery_job_query_table_definitions_bigtable'
+        resource_id_vars:
+          job_id: 'job_query_bt'
+          instance_name: 'bt-inst'
+          table_name: 'bt-table'
+          schema_bundle_name: 'bt-bundle'
+        ignore_read_extra:
+          - 'etag'
+          - 'status.0.state'
+  - name: 'bigquery_job_query_table_definitions_bigtable_unset'
+    primary_resource_id: 'job'
+    # bigtable instance does not use the shared HTTP client, this test creates an instance
+    skip_vcr: true
+    # Test-only sample exercising optional/unset combinations for bigtable_options; excluded from basic docs.
+    exclude_basic_doc: true
+    steps:
+      - name: 'bigquery_job_query_table_definitions_bigtable_unset'
+        resource_id_vars:
+          job_id: 'job_query_bt_unset'
+          instance_name: 'bt-inst-u'
+          table_name: 'bt-table-u'
+        ignore_read_extra:
+          - 'etag'
+          - 'status.0.state'
 parameters:
 properties:
   - name: 'user_email'
@@ -463,6 +492,166 @@ properties:
                   description: |
                     The value of the property to set.
                   required: true
+          - name: 'tableDefinitions'
+            type: Map
+            key_name: 'table_id'
+            description: |
+              External table definitions, which operate as ephemeral tables that can be queried.
+              These definitions are configured using a map, where `table_id` represents the table
+              identifier and the remaining attributes specify the external data configuration.
+            value_type:
+              type: NestedObject
+              properties:
+                - name: 'sourceUris'
+                  type: Array
+                  description: |
+                    The fully-qualified URIs that point to your data in Google Cloud.
+                    For Google Cloud Bigtable URIs, specify a single valid HTTPS URL for a Cloud Bigtable table.
+                  required: true
+                  item_type:
+                    type: String
+                - name: 'sourceFormat'
+                  type: String
+                  description: |
+                    The data format of the external data source. Supported values include `CSV`,
+                    `GOOGLE_SHEETS`, `NEWLINE_DELIMITED_JSON`, `AVRO`, `DATASTORE_BACKUP`, `ICEBERG`,
+                    `ORC`, `PARQUET`, and `BIGTABLE`.
+                  required: true
+                - name: 'bigtableOptions'
+                  type: NestedObject
+                  description: |
+                    Additional options if `source_format` is set to `BIGTABLE`.
+                  properties:
+                    - name: 'columnFamilies'
+                      type: Array
+                      description: |
+                        List of column families to expose in the table schema along with their types.
+                        This list restricts the column families that can be referenced in queries and
+                        specifies their value types. If you leave this list empty, all column families
+                        are present in the table schema and their values are read as `BYTES`.
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: 'familyId'
+                            type: String
+                            description: |
+                              Identifier of the column family.
+                            required: true
+                          - name: 'type'
+                            type: String
+                            description: |
+                              The type to convert the value in cells of this column family.
+                              The values are expected to be encoded using HBase `Bytes.toBytes` function
+                              when using the `BINARY` encoding value. Allowed values (case-sensitive) include
+                              `BYTES`, `STRING`, `INTEGER`, `FLOAT`, `BOOLEAN`, and `JSON`. Default type is `BYTES`.
+                              This can be overridden for a specific column in `columns`.
+                          - name: 'encoding'
+                            type: String
+                            description: |
+                              The encoding of the values when the type is not `STRING`.
+                              Acceptable encoding values include `TEXT`, `BINARY`, and `PROTO_BINARY`
+                              (which can only be used in combination with `JSON` type).
+                              This can be overridden for a specific column in `columns`.
+                          - name: 'onlyReadLatest'
+                            type: Boolean
+                            description: |
+                              If set, only the latest version of value are exposed for all columns in this column family.
+                              This can be overridden for a specific column in `columns`.
+                            default_value: false
+                          - name: 'protoConfig'
+                            type: NestedObject
+                            description: |
+                              Protobuf-specific configurations, only takes effect when the encoding is `PROTO_BINARY`.
+                            properties:
+                              - name: 'schemaBundleId'
+                                type: String
+                                description: |
+                                  The ID of the Bigtable SchemaBundle resource associated with this protobuf,
+                                  referred to within the parent table (for example, `foo` rather than the full resource name).
+                                required: true
+                              - name: 'protoMessageName'
+                                type: String
+                                description: |
+                                  The fully qualified proto message name of the protobuf, in the format `foo.bar.Message`.
+                                required: true
+                          - name: 'columns'
+                            type: Array
+                            description: |
+                              List of columns that should be exposed as individual fields as opposed to a
+                              list of `(column name, value)` pairs.
+                            item_type:
+                              type: NestedObject
+                              properties:
+                                - name: 'qualifierEncoded'
+                                  type: String
+                                  description: |
+                                    Base64-encoded qualifier of the column. Use `qualifier_string` if the qualifier
+                                    is a valid UTF-8 string; otherwise, specify a base64-encoded value here.
+                                - name: 'qualifierString'
+                                  type: String
+                                  description: |
+                                    Qualifier string of the column when the qualifier is a valid UTF-8 string.
+                                - name: 'fieldName'
+                                  type: String
+                                  description: |
+                                    If the qualifier is not a valid BigQuery field identifier (does not match `[a-zA-Z][a-zA-Z0-9_]*`),
+                                    a valid identifier must be provided as the column field name and is used as the field name in queries.
+                                - name: 'type'
+                                  type: String
+                                  description: |
+                                    The type to convert the value in cells of this column.
+                                    Allowed values (case-sensitive) include `BYTES`, `STRING`, `INTEGER`, `FLOAT`,
+                                    `BOOLEAN`, and `JSON`. Default type is `BYTES`. Takes precedence over the
+                                    column family `type` if set at both levels.
+                                - name: 'encoding'
+                                  type: String
+                                  description: |
+                                    The encoding of the values when the type is not `STRING`.
+                                    Acceptable encoding values include `TEXT`, `BINARY`, and `PROTO_BINARY`
+                                    (which can only be used in combination with `JSON` type). Takes precedence
+                                    over the column family `encoding` if set at both levels.
+                                - name: 'onlyReadLatest'
+                                  type: Boolean
+                                  description: |
+                                    If set, only the latest version of value in this column are exposed.
+                                    Takes precedence over the column family `only_read_latest` if set at both levels.
+                                  default_value: false
+                                - name: 'protoConfig'
+                                  type: NestedObject
+                                  description: |
+                                    Protobuf-specific configurations, only takes effect when the encoding is `PROTO_BINARY`.
+                                  properties:
+                                    - name: 'schemaBundleId'
+                                      type: String
+                                      description: |
+                                        The ID of the Bigtable SchemaBundle resource associated with this protobuf,
+                                        referred to within the parent table (for example, `foo` rather than the full resource name).
+                                      required: true
+                                    - name: 'protoMessageName'
+                                      type: String
+                                      description: |
+                                        The fully qualified proto message name of the protobuf, in the format `foo.bar.Message`.
+                                      required: true
+                    - name: 'ignoreUnspecifiedColumnFamilies'
+                      type: Boolean
+                      description: |
+                        If true, the column families that are not specified in `column_families` are not
+                        exposed in the table schema. Otherwise, they are read with `BYTES` type values.
+                        The default value is `false`.
+                      default_value: false
+                    - name: 'readRowkeyAsString'
+                      type: Boolean
+                      description: |
+                        If true, the rowkey column families will be read and converted to string.
+                        Otherwise, they are read with `BYTES` type values. The default value is `false`.
+                      default_value: false
+                    - name: 'outputColumnFamiliesAsJson'
+                      type: Boolean
+                      description: |
+                        If true, each column family will be read as a single JSON column.
+                        Otherwise, they are read as a repeated cell structure containing timestamp/value tuples.
+                        The default value is `false`.
+                      default_value: false
       - name: 'load'
         type: NestedObject
         description: 'Configures a load job.'
