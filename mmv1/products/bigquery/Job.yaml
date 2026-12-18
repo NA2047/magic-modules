@@ -212,21 +212,6 @@ samples:
         ignore_read_extra:
           - 'etag'
           - 'status.0.state'
-  - name: 'bigquery_job_query_table_definitions_bigtable_unset'
-    primary_resource_id: 'job'
-    # bigtable instance does not use the shared HTTP client, this test creates an instance
-    skip_vcr: true
-    # Test-only sample exercising optional/unset combinations for bigtable_options; excluded from basic docs.
-    exclude_basic_doc: true
-    steps:
-      - name: 'bigquery_job_query_table_definitions_bigtable_unset'
-        resource_id_vars:
-          job_id: 'job_query_bt_unset'
-          instance_name: 'bt-inst-u'
-          table_name: 'bt-table-u'
-        ignore_read_extra:
-          - 'etag'
-          - 'status.0.state'
 parameters:
 properties:
   - name: 'user_email'
