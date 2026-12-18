@@ -390,6 +390,7 @@ func TestBlueGreenDeployment_SkipGreenComparisonFields(t *testing.T) {
 		"replica_configuration",
 		"replica_names",
 		"replication_cluster",
+		"settings.0.database_replication_enabled",
 	}
 
 	for _, field := range requiredSkipFields {
