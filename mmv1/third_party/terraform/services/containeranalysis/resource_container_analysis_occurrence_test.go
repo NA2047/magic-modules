@@ -1165,3 +1165,470 @@ resource "google_container_analysis_occurrence" "occurrence" {
 }
 `, context)
 }
+
+func TestAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsUpdate(t *testing.T) {
+	t.Parallel()
+
+	noteName := bootstrapContainerAnalysisBuildNote(t)
+	if noteName == "" {
+		return
+	}
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+		"note_name":     noteName,
+	}
+
+	updatePlanCheck := resource.ConfigPlanChecks{
+		PreApply: []plancheck.PlanCheck{
+			plancheck.ExpectResourceAction("google_container_analysis_occurrence.occurrence", plancheck.ResourceActionUpdate),
+		},
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerAnalysisOccurrenceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep1(context),
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep2(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep3(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep4(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep5(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep6(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep7(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep8(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep9(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep10(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep1(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          labels = {
+            role = "primary"
+          }
+          cloud_repo {
+            repo_id {
+              project_repo_id {
+                project_id = "add-proj-1"
+                repo_name  = "add-repo-1"
+              }
+            }
+            revision_id = "add-cloud-rev-1"
+          }
+        }
+        additional_contexts {
+          gerrit {
+            host_uri       = "https://gerrit-add-1.example.com"
+            gerrit_project = "add/proj-1"
+            revision_id    = "add-gerrit-rev-1"
+          }
+        }
+        additional_contexts {
+          git {
+            url         = "https://github.com/example/add-1.git"
+            revision_id = "add-git-rev-1"
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep2(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          labels = {
+            role = "secondary"
+          }
+          cloud_repo {
+            repo_id {
+              project_repo_id {
+                project_id = "add-proj-2"
+                repo_name  = "add-repo-2"
+              }
+            }
+            revision_id = "add-cloud-rev-2"
+          }
+        }
+        additional_contexts {
+          gerrit {
+            host_uri       = "https://gerrit-add-2.example.com"
+            gerrit_project = "add/proj-2"
+            revision_id    = "add-gerrit-rev-2"
+          }
+        }
+        additional_contexts {
+          git {
+            url         = "https://github.com/example/add-2.git"
+            revision_id = "add-git-rev-2"
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep3(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          cloud_repo {
+            repo_id {
+              project_repo_id {
+                project_id = "add-proj-2"
+              }
+            }
+            alias_context {
+              kind = "FIXED"
+              name = "tag-1"
+            }
+          }
+        }
+        additional_contexts {
+          gerrit {
+            gerrit_project = "add/proj-2"
+            alias_context {
+              kind = "FIXED"
+              name = "g-tag-1"
+            }
+          }
+        }
+        additional_contexts {
+          git {
+            revision_id = "add-git-rev-2"
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep4(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          cloud_repo {
+            repo_id {
+              project_repo_id {
+                repo_name = "add-only-repo"
+              }
+            }
+            alias_context {
+              kind = "MOVABLE"
+              name = "branch-2"
+            }
+          }
+        }
+        additional_contexts {
+          gerrit {
+            host_uri = "https://gerrit-add-2.example.com"
+            alias_context {
+              kind = "MOVABLE"
+              name = "g-branch-2"
+            }
+          }
+        }
+        additional_contexts {
+          git {
+            url = "https://github.com/example/add-2.git"
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep5(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          cloud_repo {
+            repo_id {
+              uid = "add-uid-1"
+            }
+            alias_context {
+              name = "branch-2"
+            }
+          }
+        }
+        additional_contexts {
+          gerrit {
+            host_uri = "https://gerrit-add-2.example.com"
+            alias_context {
+              name = "g-branch-2"
+            }
+          }
+        }
+        additional_contexts {
+          labels = {
+            only = "git-unset"
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep6(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          cloud_repo {
+            repo_id {
+              uid = "add-uid-2"
+            }
+            alias_context {
+              kind = "OTHER"
+            }
+          }
+        }
+        additional_contexts {
+          gerrit {
+            host_uri = "https://gerrit-add-2.example.com"
+            alias_context {
+              kind = "OTHER"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep7(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          cloud_repo {
+            repo_id {
+              project_repo_id {
+                project_id = "add-proj-3"
+              }
+            }
+            revision_id = "add-cloud-rev-3"
+          }
+        }
+        additional_contexts {
+          gerrit {
+            host_uri = "https://gerrit-add-2.example.com"
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep8(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          cloud_repo {
+            revision_id = "add-cloud-rev-3"
+          }
+        }
+        additional_contexts {
+          labels = {
+            only = "gerrit-unset"
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep9(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        additional_contexts {
+          labels = {
+            only = "cloud-repo-unset"
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildSourceProvenanceAdditionalContextsStep10(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/cloud-marketplace/google/ubuntu1804@sha256:build-add-%{random_suffix}"
+  note_name    = "%{note_name}"
+
+  build {
+    provenance {
+      id = "build-add-%{random_suffix}"
+      source_provenance {
+        artifact_storage_source_uri = "gs://source-bucket-add/archive.tar.gz"
+      }
+    }
+  }
+}
+`, context)
+}

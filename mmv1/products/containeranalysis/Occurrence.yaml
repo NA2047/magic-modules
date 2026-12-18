@@ -341,3 +341,121 @@ properties:
                     type: KeyValuePairs
                     description: |
                       Labels with user defined metadata.
+              - name: additionalContexts
+                type: Array
+                description: |
+                  If provided, some of the source code used for the build may be found in
+                  these locations, in the case where the source repository had multiple
+                  remotes or submodules. This list will not include the context specified in
+                  the context field.
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: cloudRepo
+                      type: NestedObject
+                      description: |
+                        A SourceContext referring to a revision in a Google Cloud Source Repo.
+                        Mutually exclusive with `gerrit` and `git`.
+                      properties:
+                        - name: repoId
+                          type: NestedObject
+                          description: |
+                            The ID of the repo.
+                          properties:
+                            - name: projectRepoId
+                              type: NestedObject
+                              description: |
+                                A combination of a project ID and a repo name.
+                                Mutually exclusive with `uid`.
+                              properties:
+                                - name: projectId
+                                  type: String
+                                  description: |
+                                    The ID of the project.
+                                - name: repoName
+                                  type: String
+                                  description: |
+                                    The name of the repo. Leave empty for the default repo.
+                            - name: uid
+                              type: String
+                              description: |
+                                A server-assigned, globally unique identifier.
+                                Mutually exclusive with `project_repo_id`.
+                        - name: revisionId
+                          type: String
+                          description: |
+                            A revision ID. Mutually exclusive with `alias_context`.
+                        - name: aliasContext
+                          type: NestedObject
+                          description: |
+                            An alias, which may be a branch or tag.
+                            Mutually exclusive with `revision_id`.
+                          properties:
+                            - name: kind
+                              type: Enum
+                              description: |
+                                The alias kind.
+                              enum_values:
+                                - FIXED
+                                - MOVABLE
+                                - OTHER
+                            - name: name
+                              type: String
+                              description: |
+                                The alias name.
+                    - name: gerrit
+                      type: NestedObject
+                      description: |
+                        A SourceContext referring to a Gerrit project.
+                        Mutually exclusive with `cloud_repo` and `git`.
+                      properties:
+                        - name: hostUri
+                          type: String
+                          description: |
+                            The URI of a running Gerrit instance.
+                        - name: gerritProject
+                          type: String
+                          description: |
+                            The full project name within the host. Projects may be nested, so
+                            "project/subproject" is a valid project name. The "repo name" is the
+                            hostURI/project.
+                        - name: revisionId
+                          type: String
+                          description: |
+                            A revision (commit) ID. Mutually exclusive with `alias_context`.
+                        - name: aliasContext
+                          type: NestedObject
+                          description: |
+                            An alias, which may be a branch or tag.
+                            Mutually exclusive with `revision_id`.
+                          properties:
+                            - name: kind
+                              type: Enum
+                              description: |
+                                The alias kind.
+                              enum_values:
+                                - FIXED
+                                - MOVABLE
+                                - OTHER
+                            - name: name
+                              type: String
+                              description: |
+                                The alias name.
+                    - name: git
+                      type: NestedObject
+                      description: |
+                        A SourceContext referring to any third party Git repo (e.g., GitHub).
+                        Mutually exclusive with `cloud_repo` and `gerrit`.
+                      properties:
+                        - name: url
+                          type: String
+                          description: |
+                            Git repository URL.
+                        - name: revisionId
+                          type: String
+                          description: |
+                            Git commit hash.
+                    - name: labels
+                      type: KeyValuePairs
+                      description: |
+                        Labels with user defined metadata.
