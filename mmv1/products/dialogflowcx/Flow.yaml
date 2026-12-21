@@ -95,6 +95,18 @@ samples:
       - name: dialogflowcx_flow_parameter_definitions_unset_inline_items_and_schema_ref
       - name: dialogflowcx_flow_parameter_definitions_unset_inline_schema
       - name: dialogflowcx_flow_parameter_definitions_unset_all
+  - name: dialogflowcx_flow_settings_update
+    primary_resource_id: basic_flow
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+    steps:
+      - name: dialogflowcx_flow_settings_full
+      - name: dialogflowcx_flow_settings_update
+      - name: dialogflowcx_flow_settings_unset_leaves
+      - name: dialogflowcx_flow_settings_unset_generators
+      - name: dialogflowcx_flow_settings_unset_multi_lang_detection
+      - name: dialogflowcx_flow_settings_unset_multi_lang
 virtual_fields:
   - name: is_default_start_flow
     description: |
@@ -767,6 +779,20 @@ properties:
             type: String
             description: |
               The digit that terminates a DTMF digit sequence.
+          - name: interdigitTimeoutDuration
+            type: String
+            description: |
+              Interdigit timeout setting for matching dtmf input to regex.
+              A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.500s".
+            default_from_api: true
+            diff_suppress_func: 'tpgresource.DurationDiffSuppress'
+          - name: endpointingTimeoutDuration
+            type: String
+            description: |
+              Endpoint timeout setting for matching dtmf input to regex.
+              A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.500s".
+            default_from_api: true
+            diff_suppress_func: 'tpgresource.DurationDiffSuppress'
       - name: loggingSettings
         type: NestedObject
         ignore_read: true
@@ -965,12 +991,13 @@ properties:
                   allow_empty_object: true
                   send_empty_value: true
                   properties: [] # Meant to be an empty object with no properties.
-          # Although ResponseMessage has a field named "toolCall", we can't include it here because it references the Tool resource, which hasn't been available on Terraform.
-          # See https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3beta1/ResponseMessage
+          # 'responseType' and 'toolCall' are runtime-only ResponseMessage fields that the Flow API ignores when creating/updating resources.
           - name: webhook
             type: String
             description: |
               The webhook to call. Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/webhooks/<Webhook ID>.
+            conflicts:
+              - knowledge_connector_settings.0.trigger_fulfillment.0.code_block_function
           - name: returnPartialResponses
             type: Boolean
             description: |
@@ -979,6 +1006,13 @@ properties:
             type: String
             description: |
               The tag used by the webhook to identify which fulfillment is being called. This field is required if webhook is specified.
+          - name: codeBlockFunction
+            type: String
+            description: |
+              The name of the code block function to execute, if this is a code block fulfillment. The code block itself is implied by the fulfillment's parent, e.g. a playbook.
+              Mutually exclusive with `webhook`.
+            conflicts:
+              - knowledge_connector_settings.0.trigger_fulfillment.0.webhook
           - name: setParameterActions
             type: Array
             description: |
@@ -1108,6 +1142,30 @@ properties:
             type: Boolean
             description: |
               If the flag is true, the agent will utilize LLM to generate a text response. If LLM generation fails, the defined responses in the fulfillment will be respected. This flag is only useful for fulfillments associated with no-match event handlers.
+          - name: generators
+            type: Array
+            description: |
+              A list of Generators to be called during this fulfillment.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: generator
+                  type: String
+                  description: |
+                    The generator to call.
+                    Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/generators/<Generator ID>.
+                  required: true
+                - name: inputParameters
+                  type: KeyValuePairs
+                  description: |
+                    Map from placeholder parameter in the Generator to corresponding session parameters. By default, Dialogflow uses the session parameter with the same name to fill in the generator template. e.g. If there is a placeholder parameter `city` in the Generator, Dialogflow default to fill in the `$city` with `$session.params.city`. However, you may choose to fill `$city` with `$session.params.destination-city`.
+                    * Map key: parameter ID
+                    * Map value: session parameter name
+                - name: outputParameter
+                  type: String
+                  description: |
+                    Output parameter which should contain the generator response.
+                  required: true
       - name: dataStoreConnections
         type: Array
         description: |
@@ -1278,3 +1336,22 @@ properties:
                   description: |
                     The name of the schema.
                   required: true
+  - name: multiLanguageSettings
+    type: NestedObject
+    description: |
+      Multi-lingual agent settings for this flow.
+    properties:
+      - name: enableMultiLanguageDetection
+        type: Boolean
+        description: |
+          Enable multi-language detection for this flow. This can be set only if agent level multi language setting is enabled.
+      - name: supportedResponseLanguageCodes
+        type: Array
+        description: |
+          Agent will respond in the detected language if the detected language code is in the supported resolved languages for this flow. This will be used only if multi-language training is enabled in the agent and multi-language detection is enabled in the flow. The supported languages must be a subset of the languages supported by the agent.
+        item_type:
+          type: String
+  - name: locked
+    type: Boolean
+    description: |
+      Indicates whether the flow is locked for changes. If the flow is locked, modifications to the flow will be rejected.
