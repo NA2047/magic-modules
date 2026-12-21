@@ -12,7 +12,7 @@
 */ -}}
 {{- if eq $.TargetVersionName "ga" -}}
 // Field was renamed in GA API
-if v, ok := res["attestation"]; ok {
+if v, ok := res["attestation"]; ok && v != nil {
 	res["attestationAuthority"] = v
 	delete(res, "attestation")
 }

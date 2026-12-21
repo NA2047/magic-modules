@@ -10,14 +10,36 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // Replacing one kind with another requires a new note. Edits within a kind do not.
 func containerAnalysisNoteKindCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
 	if diff.Id() == "" {
 		return nil
 	}
-	old, next := diff.GetChange("attestation_authority")
-	if tpgresource.IsEmptyValue(reflect.ValueOf(old)) != tpgresource.IsEmptyValue(reflect.ValueOf(next)) {
-		return diff.ForceNew("attestation_authority")
+	noteKinds := []string{"attestation_authority", "vulnerability_assessment"}
+	var oldKind, newKind string
+	unknownKind := false
+	for _, kind := range noteKinds {
+		if !diff.NewValueKnown(kind) {
+			unknownKind = true
+		}
+		oldVal, newVal := diff.GetChange(kind)
+		if !tpgresource.IsEmptyValue(reflect.ValueOf(oldVal)) {
+			oldKind = kind
+		}
+		if !tpgresource.IsEmptyValue(reflect.ValueOf(newVal)) {
+			newKind = kind
+		}
+	}
+	if unknownKind || (oldKind != "" && oldKind != newKind) {
+		for _, kind := range noteKinds {
+			if diff.HasChange(kind) {
+				if err := diff.ForceNew(kind); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	return nil
 }
+{{- end }}
