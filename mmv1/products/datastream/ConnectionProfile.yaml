@@ -842,11 +842,9 @@ properties:
                   The hostname mentioned in the Subject or SAN extension of the server certificate.
                   If this field is not provided, the hostname in the server certificate is not validated.
   - name: salesforceProfile
-    exact_version: ga
     type: NestedObject
     description: |
       Salesforce profile.
-    immutable: true
     exactly_one_of:
       - oracle_profile
       - gcs_profile
@@ -866,7 +864,34 @@ properties:
         description: |
           Domain for the Salesforce Org.
         required: true
+      - name: userCredentials
+        min_version: beta
+        type: NestedObject
+        description: |
+          User credentials to use for Salesforce authentication.
+        properties:
+          - name: username
+            type: String
+            description: |
+              Username to use for authentication.
+          - name: password
+            type: String
+            description: |
+              Password of the user.
+          - name: securityToken
+            type: String
+            description: |
+              Security token of the user.
+          - name: secretManagerStoredPassword
+            type: String
+            description: |
+              A reference to a Secret Manager resource name storing the user's password.
+          - name: secretManagerStoredSecurityToken
+            type: String
+            description: |
+              A reference to a Secret Manager resource name storing the user's security token.
       - name: oauth2ClientCredentials
+        exact_version: ga
         type: NestedObject
         description: |
           OAuth credentials to use for Salesforce authentication.
@@ -895,57 +920,10 @@ properties:
             exactly_one_of:
               - salesforce_profile.0.oauth2_client_credentials.0.client_secret
               - salesforce_profile.0.oauth2_client_credentials.0.secret_manager_stored_client_secret
-  - name: salesforceProfile
-    min_version: beta
-    type: NestedObject
-    description: |
-      Salesforce profile.
-    exactly_one_of:
-      - oracle_profile
-      - gcs_profile
-      - mysql_profile
-      - bigquery_profile
-      - postgresql_profile
-      - sql_server_profile
-      - salesforce_profile
-      - spanner_profile
-      - mongodb_profile
-      - workday_profile
-      - dataverse_profile
-      - salesforce_marketing_cloud_profile
-    properties:
-      - name: domain
-        type: String
-        description: |
-          Domain for the Salesforce Org.
-        required: true
-      - name: userCredentials
-        type: NestedObject
-        description: |
-          User credentials to use for Salesforce authentication.
-        properties:
-          - name: username
-            type: String
-            description: |
-              Username to use for authentication.
-          - name: password
-            type: String
-            description: |
-              Password of the user.
-          - name: securityToken
-            type: String
-            description: |
-              Security token of the user.
-          - name: secretManagerStoredPassword
-            type: String
-            description: |
-              A reference to a Secret Manager resource name storing the user's password.
-          - name: secretManagerStoredSecurityToken
-            type: String
-            description: |
-              A reference to a Secret Manager resource name storing the user's security token.
       - name: oauth2ClientCredentials
+        min_version: beta
         type: NestedObject
+        allow_empty_object: true
         description: |
           OAuth credentials to use for Salesforce authentication.
         properties:
@@ -1029,8 +1007,8 @@ properties:
                 description: |
                   A Secret Manager resource name storing the actual value of the secret.
                   Supported formats:
-                    * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
-                    * `projects/{project}/secrets/{secret}/versions/{version}`
+                  * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
+                  * `projects/{project}/secrets/{secret}/versions/{version}`
                 exactly_one_of:
                   - dataverse_profile.0.oauth_client_credentials.0.client_secret.0.raw_value
                   - dataverse_profile.0.oauth_client_credentials.0.client_secret.0.secret_version
@@ -1094,8 +1072,8 @@ properties:
                 description: |
                   A Secret Manager resource name storing the actual value of the secret.
                   Supported formats:
-                    * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
-                    * `projects/{project}/secrets/{secret}/versions/{version}`
+                  * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
+                  * `projects/{project}/secrets/{secret}/versions/{version}`
                 exactly_one_of:
                   - salesforce_marketing_cloud_profile.0.oauth_client_credentials.0.client_secret.0.raw_value
                   - salesforce_marketing_cloud_profile.0.oauth_client_credentials.0.client_secret.0.secret_version

@@ -37,7 +37,8 @@ if d.HasChange("dataverse_profile") {
 	dataverseProfileProp, err := expandDatastreamConnectionProfileDataverseProfile(d.Get("dataverse_profile"), d, config)
 	if err != nil {
 		return err
-	} else if v, ok := d.GetOkExists("dataverse_profile"); !tpgresource.IsEmptyValue(reflect.ValueOf(v)) && (ok || !reflect.DeepEqual(v, dataverseProfileProp)) {
+	}
+	if !tpgresource.IsEmptyValue(reflect.ValueOf(dataverseProfileProp)) {
 		obj["dataverseProfile"] = dataverseProfileProp
 	}
 	updateMask = append(updateMask, "dataverseProfile")
@@ -46,22 +47,12 @@ if d.HasChange("salesforce_marketing_cloud_profile") {
 	salesforceMarketingCloudProfileProp, err := expandDatastreamConnectionProfileSalesforceMarketingCloudProfile(d.Get("salesforce_marketing_cloud_profile"), d, config)
 	if err != nil {
 		return err
-	} else if v, ok := d.GetOkExists("salesforce_marketing_cloud_profile"); !tpgresource.IsEmptyValue(reflect.ValueOf(v)) && (ok || !reflect.DeepEqual(v, salesforceMarketingCloudProfileProp)) {
+	}
+	if !tpgresource.IsEmptyValue(reflect.ValueOf(salesforceMarketingCloudProfileProp)) {
 		obj["salesforceMarketingCloudProfile"] = salesforceMarketingCloudProfileProp
 	}
 	updateMask = append(updateMask, "salesforceMarketingCloudProfile")
 }
-{{- if eq $.TargetVersionName "ga" }}
-if d.HasChange("salesforce_profile") {
-	salesforceProfileProp, err := expandDatastreamConnectionProfileSalesforceProfile(d.Get("salesforce_profile"), d, config)
-	if err != nil {
-		return err
-	} else if v, ok := d.GetOkExists("salesforce_profile"); !tpgresource.IsEmptyValue(reflect.ValueOf(v)) && (ok || !reflect.DeepEqual(v, salesforceProfileProp)) {
-		obj["salesforceProfile"] = salesforceProfileProp
-	}
-	updateMask = append(updateMask, "salesforceProfile")
-}
-{{- end }}
 
 // Override the previous setting of updateMask to include state.
 // updateMask is a URL parameter but not present in the schema, so ReplaceVars
