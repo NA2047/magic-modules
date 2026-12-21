@@ -104,5 +104,7 @@ properties:
       Enable global access for endpoint attachment.
   - name: state
     type: String
-    description: The current state of the Private Service Connect endpoint.
+    description: |
+      The current state of the Private Service Connect endpoint.
+      Possible values include: `PENDING`, `ACCEPTED`, `REJECTED`, `CLOSED`, `FROZEN`, `NEEDS_ATTENTION`, `ACCEPTED_NOT_PROGRAMMED`.
     output: true
