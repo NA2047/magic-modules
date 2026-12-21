@@ -199,6 +199,7 @@ samples:
         test_env_vars:
           project: 'PROJECT_NAME'
   - name: 'bigquery_job_query_table_definitions_formats'
+    # Multi-format external table definitions test sample using local fixtures; omitted from basic docs.
     exclude_basic_doc: true
     primary_resource_id: 'job'
     resource_id_vars:
@@ -209,6 +210,7 @@ samples:
       - 'etag'
       - 'status.0.state'
   - name: 'bigquery_job_query_table_definitions_formats_unset'
+    # Test-only sample covering false boolean and alternate option combinations; omitted from basic docs.
     exclude_basic_doc: true
     primary_resource_id: 'job'
     resource_id_vars:
@@ -219,6 +221,7 @@ samples:
       - 'etag'
       - 'status.0.state'
   - name: 'bigquery_job_query_table_definitions_minimal'
+    # Minimal table_definitions omission test sample; omitted from basic docs.
     exclude_basic_doc: true
     primary_resource_id: 'job'
     resource_id_vars:
@@ -229,6 +232,7 @@ samples:
       - 'etag'
       - 'status.0.state'
   - name: 'bigquery_job_query_table_definitions_formats_unset_alt'
+    # Test-only sample covering alternate option omissions; omitted from basic docs.
     exclude_basic_doc: true
     primary_resource_id: 'job'
     resource_id_vars:
@@ -533,6 +537,7 @@ properties:
                     Schema is disallowed for Google Cloud Bigtable, Cloud Datastore backups, Avro, ORC, and Parquet formats.
                 - name: 'avroOptions'
                   type: NestedObject
+                  allow_empty_object: true
                   description: |
                     Additional properties to set if `source_format` is set to `AVRO`.
                   properties:
@@ -543,6 +548,7 @@ properties:
                       send_empty_value: true
                 - name: 'csvOptions'
                   type: NestedObject
+                  allow_empty_object: true
                   description: |
                     Additional properties to set if `source_format` is set to `CSV`.
                   properties:
@@ -604,15 +610,13 @@ properties:
                         The number of rows at the top of a CSV file that BigQuery will skip when reading the data.
                         The default value is `0`. This property is useful if you have header rows in the file that should be skipped.
                     - name: 'sourceColumnMatch'
-                      type: Enum
+                      type: String
                       description: |
                         Controls the strategy used to match loaded columns to the schema.
                         If not set, columns are matched by name when autodetect is enabled, and by position otherwise.
+                        Possible values are `POSITION` and `NAME`.
                         `POSITION` matches by position, assuming columns are ordered the same way as the schema.
                         `NAME` matches by name, reading the header row as column names and reordering columns to match the field names in the schema.
-                      enum_values:
-                        - 'POSITION'
-                        - 'NAME'
                 - name: 'googleSheetsOptions'
                   type: NestedObject
                   description: |
@@ -630,6 +634,7 @@ properties:
                         The default value is `0`. This property is useful if you have header rows that should be skipped.
                 - name: 'hivePartitioningOptions'
                   type: NestedObject
+                  allow_empty_object: true
                   description: |
                     Configures hive partitioning support. Not all storage formats support hive partitioning; currently supported formats are JSON, CSV, ORC, Avro, and Parquet.
                   properties:
@@ -651,6 +656,7 @@ properties:
                       description: |
                         If set to `true`, queries over this table require a partition filter that can be used for partition elimination to be specified.
                         The default value is `false`.
+                      send_empty_value: true
                     - name: 'sourceUriPrefix'
                       type: String
                       description: |
@@ -669,6 +675,7 @@ properties:
                         The default value is `UTF-8`.
                 - name: 'parquetOptions'
                   type: NestedObject
+                  allow_empty_object: true
                   description: |
                     Additional properties to set if `source_format` is set to `PARQUET`.
                   properties:
@@ -683,12 +690,10 @@ properties:
                         Indicates whether to infer Parquet ENUM logical type as `STRING` instead of `BYTES` by default.
                       send_empty_value: true
                     - name: 'mapTargetType'
-                      type: Enum
+                      type: String
                       description: |
                         Indicates how to represent a Parquet map if present.
-                        When set to `ARRAY_OF_STRUCT`, the map uses `repeated struct map_field_name { key value }`.
-                      enum_values:
-                        - 'ARRAY_OF_STRUCT'
+                        Possible values include `ARRAY_OF_STRUCT`, which represents the map as `repeated struct map_field_name { key value }`.
       - name: 'load'
         type: NestedObject
         description: 'Configures a load job.'
