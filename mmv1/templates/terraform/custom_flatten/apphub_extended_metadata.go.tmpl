@@ -1,3 +1,13 @@
+{{- $hasExtendedMetadataSchema := false -}}
+{{- range $prop := $.ItemType.UserProperties -}}
+  {{- if eq $prop.Name "value" -}}
+    {{- range $vp := $prop.UserProperties -}}
+      {{- if eq $vp.Name "extendedMetadataSchema" -}}
+        {{- $hasExtendedMetadataSchema = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
 	if v == nil {
 		return v
@@ -44,8 +54,10 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}Value(v interface{}, d *schema
 	transformed := make(map[string]interface{})
 	transformed["metadata_struct"] =
 		flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}ValueMetadataStruct(original["metadataStruct"], d, config)
+{{- if $hasExtendedMetadataSchema }}
 	transformed["extended_metadata_schema"] =
 		flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}ValueExtendedMetadataSchema(original["extendedMetadataSchema"], d, config)
+{{- end }}
 	return []interface{}{transformed}
 }
 
@@ -62,7 +74,9 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}ValueMetadataStruct(v interfac
 	}
 	return string(b)
 }
+{{- if $hasExtendedMetadataSchema }}
 
 func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}ValueExtendedMetadataSchema(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
 	return v
 }
+{{- end }}
