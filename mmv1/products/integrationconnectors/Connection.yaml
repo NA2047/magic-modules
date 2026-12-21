@@ -44,6 +44,8 @@ custom_code:
   post_create: templates/terraform/post_create/integration_connectors_connection.go.tmpl
   post_update: templates/terraform/post_update/integration_connectors_connection.go.tmpl
   post_import: templates/terraform/post_import/integration_connectors_connection.go.tmpl
+custom_diff:
+  - integrationConnectorsConnectionEuaAdditionalVariablesDiff
 samples:
   - name: integration_connectors_connection_basic
     primary_resource_id: pubsubconnection
@@ -185,7 +187,7 @@ samples:
           username: listener2@xyz.com
           secret_ver: '2'
           string_key: sample_string_updated
-          string_val: sampleString2
+          string_val: ''
           bool_key: sample_boolean_updated
           bool_val: 'false'
           int_key: sample_integer_updated
@@ -200,7 +202,7 @@ samples:
           username: listener2@xyz.com
           secret_ver: '2'
           string_key: sample_string_updated
-          string_val: sampleString2
+          string_val: ''
           bool_key: sample_boolean_updated
           bool_val: 'true'
           int_key: sample_integer_updated
@@ -384,6 +386,7 @@ samples:
   - name: eua_oauth_auth_config
     primary_resource_id: xeroconnection
     sequential_test_group: Connection
+    # Multi-step exhaustive update and unset test sample for EUA OAuth auth config; omitted from basic docs.
     exclude_basic_doc: true
     # status.0.description is a volatile API-managed status message that may change between create/update and import.
     ignore_read_extra:
@@ -425,7 +428,7 @@ samples:
           enable_pkce: 'false'
           auth_uri: https://example.com/eua-auth2
           string_key: sample_string_updated
-          string_val: sampleString2
+          string_val: ''
           bool_key: sample_boolean_updated
           bool_val: 'false'
           int_key: sample_integer_updated
@@ -458,6 +461,7 @@ samples:
       - name: integration_connectors_connection_eua_oauth_auth_unset_rest
       - name: integration_connectors_connection_eua_oauth_auth_unset_first
       - name: integration_connectors_connection_eua_oauth_auth_unset_blocks
+      - name: integration_connectors_connection_eua_oauth_auth_write_only
       - name: integration_connectors_connection_eua_oauth_auth_minimal
       - name: integration_connectors_connection_eua_oauth_auth_clear
 parameters:
@@ -1692,7 +1696,7 @@ properties:
       - name: additionalVariables
         type: Array
         description: |
-          List containing additional auth configs.
+          List containing additional auth configs. At most one value field may be set per variable.
         item_type:
           type: NestedObject
           properties:
