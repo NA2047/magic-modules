@@ -258,7 +258,7 @@ properties:
     output: true
   - name: satisfiesPzs
     type: Boolean
-    description: |-
+    description: |
       Indicates whether the resource location satisfies Zone Separation
       constraints. This is false by default.
     output: true
