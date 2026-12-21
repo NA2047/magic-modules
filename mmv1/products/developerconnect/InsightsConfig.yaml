@@ -39,6 +39,7 @@ async:
   include_project: false
 autogen_status: SW5zaWdodHNDb25maWc=
 autogen_async: true
+# Maps google.rpc.Status.details (repeated google.protobuf.Any) to JSON-serialized errors.details.detail_message.
 extra_metadata_fields:
   - api_field: 'errors.details'
     field: 'errors.details.detail_message'
@@ -201,7 +202,7 @@ properties:
             properties:
               - name: detail_message
                 type: String
-                description: A message with details about the error.
+                description: A JSON-encoded message with details about the error.
                 output: true
   - name: createTime
     type: String
@@ -278,7 +279,7 @@ properties:
           properties:
             - name: apphubService
               type: String
-              description: |-
+              description: |
                 The name of the App Hub Service.
                 Format:
                 `projects/{project}/locations/{location}/applications/{application}/services/{service}`.
@@ -298,7 +299,7 @@ properties:
           properties:
             - name: serviceUri
               type: String
-              description: |-
+              description: |
                 The name of the Cloud Run service.
                 Format:
                 `projects/{project}/locations/{location}/services/{service}`.

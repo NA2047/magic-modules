@@ -26,6 +26,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 			continue
 		}
 		var detailMessage string
+		// Preserve legacy single-key detail_message inputs; marshal structured google.protobuf.Any objects as JSON.
 		if msg, ok := original["detail_message"].(string); ok && len(original) == 1 {
 			detailMessage = msg
 		} else {
@@ -39,6 +40,9 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 		transformed = append(transformed, map[string]interface{}{
 			"detail_message": detailMessage,
 		})
+	}
+	if len(transformed) == 0 {
+		return nil
 	}
 	return transformed
 }
