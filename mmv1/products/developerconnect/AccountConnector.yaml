@@ -221,7 +221,9 @@ properties:
           behalf of the user configured under the account connector.
       - name: httpProxyBaseUri
         type: String
-        description: The base URI of the HTTP proxy endpoint when the proxy is enabled.
+        description: |
+          The base URI of the HTTP proxy endpoint when the proxy is enabled.
+          Has the format `https://{generatedID}-a-h-{shortRegion}.developerconnect.dev`.
         output: true
   - name: uid
     type: String
