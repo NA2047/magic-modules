@@ -40,6 +40,7 @@ async:
 autogen_async: true
 custom_code:
   constants: templates/terraform/constants/integration_connectors_connection.go.tmpl
+  encoder: templates/terraform/encoders/integration_connectors_connection.go.tmpl
   post_create: templates/terraform/post_create/integration_connectors_connection.go.tmpl
   post_update: templates/terraform/post_update/integration_connectors_connection.go.tmpl
   post_import: templates/terraform/post_import/integration_connectors_connection.go.tmpl
@@ -428,7 +429,7 @@ samples:
           bool_key: sample_boolean_updated
           bool_val: 'false'
           int_key: sample_integer_updated
-          int_val: '2'
+          int_val: '0'
           secret_key: sample_secret_updated
           enc_key: sample_encryption_key_updated
           enc_type: CUSTOMER_MANAGED
@@ -1794,6 +1795,7 @@ properties:
               type: String
           - name: enablePkce
             type: Boolean
+            send_empty_value: true
             description: |
               Whether to enable PKCE when the user performs the auth code flow.
           - name: authUri
