@@ -1464,8 +1464,8 @@ func expandTrinoJob(config map[string]interface{}) *dataproc.TrinoJob {
 		job.OutputFormat = v.(string)
 	}
 	if v, ok := config["logging_config"]; ok {
-		if len(v.([]interface{})) > 0 {
-			loggingConfig := tpgresource.ExtractFirstMapConfig(v.([]interface{}))
+		if l, ok := v.([]interface{}); ok && len(l) > 0 && l[0] != nil {
+			loggingConfig := tpgresource.ExtractFirstMapConfig(l)
 			job.LoggingConfig = expandLoggingConfig(loggingConfig)
 		}
 	}
@@ -1484,7 +1484,7 @@ func expandLoggingConfig(config map[string]interface{}) *dataproc.LoggingConfig 
 }
 
 func flattenLoggingConfig(l *dataproc.LoggingConfig) []map[string]interface{} {
-	if l == nil {
+	if l == nil || len(l.DriverLogLevels) == 0 {
 		return nil
 	}
 	return []map[string]interface{}{

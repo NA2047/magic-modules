@@ -348,7 +348,7 @@ func TestAccDataprocJob_Presto(t *testing.T) {
 func TestAccDataprocJob_Trino(t *testing.T) {
 	t.Parallel()
 
-	var jobFull, jobFile, jobMinimal, jobLogging dataproc.Job
+	var jobFull, jobFile, jobMinimal dataproc.Job
 	rnd := acctest.RandString(t, 10)
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "dataproc-cluster")
 	subnetworkName := BootstrapSubnetForDataprocBatches(t, "dataproc-cluster", networkName)
@@ -365,23 +365,27 @@ func TestAccDataprocJob_Trino(t *testing.T) {
 		CheckDestroy:             testAccCheckDataprocJobDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccDataprocJob_trino(context),
+				Config: testAccDataprocJob_trinoFull(context),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino_full", &jobFull),
-					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino_full", "trino_config", &jobFull),
-					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino_full", &jobFull),
-
-					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino_file", &jobFile),
-					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino_file", "trino_config", &jobFile),
-					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino_file", &jobFile),
-
-					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino_minimal", &jobMinimal),
-					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino_minimal", "trino_config", &jobMinimal),
-					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino_minimal", &jobMinimal),
-
-					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino_logging", &jobLogging),
-					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino_logging", "trino_config", &jobLogging),
-					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino_logging", &jobLogging),
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino", &jobFull),
+					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino", "trino_config", &jobFull),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino", &jobFull),
+				),
+			},
+			{
+				Config: testAccDataprocJob_trinoFile(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino", &jobFile),
+					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino", "trino_config", &jobFile),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino", &jobFile),
+				),
+			},
+			{
+				Config: testAccDataprocJob_trinoMinimal(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino", &jobMinimal),
+					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino", "trino_config", &jobMinimal),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino", &jobMinimal),
 				),
 			},
 		},
@@ -413,7 +417,7 @@ func testAccCheckDataprocJobDestroyProducer(t *testing.T) func(s *terraform.Stat
 				project, attributes["region"], job_id).Do()
 			if err != nil {
 				if gerr, ok := err.(*googleapi.Error); ok && gerr.Code == 404 {
-					return nil
+					continue
 				} else if ok {
 					return fmt.Errorf("Error making GCP platform call: http code error : %d, http message error: %s", gerr.Code, gerr.Message)
 				}
@@ -609,6 +613,9 @@ func testAccCheckDataprocJobAttrMatch(n, jobType string, job *dataproc.Job) reso
 			jobTests = append(jobTests, jobTestField{"presto_config.0.output_format", job.PrestoJob.OutputFormat})
 		}
 		if jobType == "trino_config" {
+			if job.TrinoJob == nil {
+				return fmt.Errorf("expected non-nil TrinoJob for %s", n)
+			}
 			queries := []string{}
 			if job.TrinoJob.QueryList != nil {
 				queries = job.TrinoJob.QueryList.Queries
@@ -1023,7 +1030,7 @@ resource "google_dataproc_job" "presto" {
 
 }
 
-func testAccDataprocJob_trino(context map[string]interface{}) string {
+func testAccDataprocJob_trinoCluster(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_storage_bucket" "trino_bucket" {
   name                        = "tf-test-dproc-trino-%{random_suffix}"
@@ -1065,8 +1072,12 @@ resource "google_dataproc_cluster" "basic" {
     }
   }
 }
+`, context)
+}
 
-resource "google_dataproc_job" "trino_full" {
+func testAccDataprocJob_trinoFull(context map[string]interface{}) string {
+	return testAccDataprocJob_trinoCluster(context) + `
+resource "google_dataproc_job" "trino" {
   region              = google_dataproc_cluster.basic.region
   force_delete        = true
   wait_for_completion = true
@@ -1085,10 +1096,19 @@ resource "google_dataproc_job" "trino_full" {
     properties = {
       "query_max_memory" = "1GB"
     }
+    logging_config {
+      driver_log_levels = {
+        "root" = "DEBUG"
+      }
+    }
   }
 }
+`
+}
 
-resource "google_dataproc_job" "trino_file" {
+func testAccDataprocJob_trinoFile(context map[string]interface{}) string {
+	return testAccDataprocJob_trinoCluster(context) + `
+resource "google_dataproc_job" "trino" {
   region              = google_dataproc_cluster.basic.region
   force_delete        = true
   wait_for_completion = true
@@ -1101,8 +1121,12 @@ resource "google_dataproc_job" "trino_file" {
     continue_on_failure = false
   }
 }
+`
+}
 
-resource "google_dataproc_job" "trino_minimal" {
+func testAccDataprocJob_trinoMinimal(context map[string]interface{}) string {
+	return testAccDataprocJob_trinoCluster(context) + `
+resource "google_dataproc_job" "trino" {
   region              = google_dataproc_cluster.basic.region
   force_delete        = true
   wait_for_completion = true
@@ -1116,25 +1140,5 @@ resource "google_dataproc_job" "trino_minimal" {
     ]
   }
 }
-
-resource "google_dataproc_job" "trino_logging" {
-  region              = google_dataproc_cluster.basic.region
-  force_delete        = true
-  wait_for_completion = true
-  placement {
-    cluster_name = google_dataproc_cluster.basic.name
-  }
-
-  trino_config {
-    query_list = [
-      "SELECT 1",
-    ]
-    logging_config {
-      driver_log_levels = {
-        "root" = "DEBUG"
-      }
-    }
-  }
-}
-`, context)
+`
 }
