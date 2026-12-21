@@ -5024,18 +5024,21 @@ func TestAccDataprocCluster_preemptibleWorkerConfigFull(t *testing.T) {
 		"random_suffix":                  rnd,
 		"subnetwork_name":                subnetworkName,
 		"image_uri":                      imageURI,
+		"num_instances":                  1,
 		"required_registration_fraction": 0.5,
 	}
 	context2 := map[string]interface{}{
 		"random_suffix":                  rnd,
 		"subnetwork_name":                subnetworkName,
 		"image_uri":                      imageURI,
+		"num_instances":                  2,
 		"required_registration_fraction": 0.8,
 	}
 	context3 := map[string]interface{}{
 		"random_suffix":                  rnd,
 		"subnetwork_name":                subnetworkName,
 		"image_uri":                      imageURI,
+		"num_instances":                  1,
 		"required_registration_fraction": 0,
 	}
 
@@ -5063,6 +5066,7 @@ func TestAccDataprocCluster_preemptibleWorkerConfigFull(t *testing.T) {
 				},
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.preemptible_full", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.num_instances", "2"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.startup_config.0.required_registration_fraction", "0.8"),
 				),
 			},
@@ -5075,6 +5079,7 @@ func TestAccDataprocCluster_preemptibleWorkerConfigFull(t *testing.T) {
 				},
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.preemptible_full", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.num_instances", "1"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.startup_config.0.required_registration_fraction", "0"),
 				),
 			},
@@ -5113,7 +5118,7 @@ resource "google_dataproc_cluster" "preemptible_full" {
     }
 
     preemptible_worker_config {
-      num_instances  = 1
+      num_instances  = %{num_instances}
       preemptibility = "PREEMPTIBLE"
       image_uri      = "%{image_uri}"
       disk_config {

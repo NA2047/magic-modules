@@ -1457,7 +1457,6 @@ func ResourceDataprocCluster() *schema.Resource {
 										},
 									},
 
-									// Note: preemptible workers don't support accelerators
 									"accelerators": {
 										Type:     schema.TypeSet,
 										Optional: true,
@@ -1904,8 +1903,7 @@ func ResourceDataprocCluster() *schema.Resource {
 											Schema: map[string]*schema.Schema{
 												"required_registration_fraction": {
 													Type:         schema.TypeFloat,
-													Optional:     true,
-													Computed:     true,
+													Required:     true,
 													ValidateFunc: validation.FloatBetween(0, 1),
 													Description:  `Fraction of secondary workers that must register for cluster creation or update to succeed.`,
 												},
@@ -3991,7 +3989,7 @@ func resourceDataprocClusterUpdate(d *schema.ResourceData, meta interface{}) err
 	}
 
 	if d.HasChange("cluster_config.0.preemptible_worker_config.0.startup_config") {
-		if sc, ok := d.Get("cluster_config.0.preemptible_worker_config.0.startup_config").([]interface{}); ok && len(sc) > 0 {
+		if sc, ok := d.Get("cluster_config.0.preemptible_worker_config.0.startup_config").([]interface{}); ok && len(sc) > 0 && sc[0] != nil {
 			fraction := d.Get("cluster_config.0.preemptible_worker_config.0.startup_config.0.required_registration_fraction").(float64)
 			if isPreemptibleRequiredRegistrationFractionSet(d) || fraction != 0 {
 				if cluster.Config.SecondaryWorkerConfig == nil {

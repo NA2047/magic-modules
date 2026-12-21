@@ -897,7 +897,7 @@ will be set for you based on whatever was set for the `worker_config.machine_typ
 
 * `startup_config` - (Optional, Computed) Configuration to handle the startup of instances during cluster create and update process. Structure is [documented below](#nested_preemptible_worker_config_startup_config).
 
-* `instance_flexibility_policy` (Optional) Instance flexibility Policy allowing a mixture of VM shapes and provisioning models.
+* `instance_flexibility_policy` - (Optional, Computed) Instance flexibility Policy allowing a mixture of VM shapes and provisioning models.
 
     * `instance_selection_list` - (Optional) List of instance selection options that the group will use when creating new VMs.
       * `machine_types` - (Optional) Full machine-type names, e.g. `"n1-standard-16"`.
@@ -917,7 +917,7 @@ will be set for you based on whatever was set for the `worker_config.machine_typ
 
 <a name="nested_preemptible_worker_config_startup_config"></a>The `startup_config` block supports:
 
-* `required_registration_fraction` - (Optional, Computed) The config setting to enable cluster creation/updation to be successful only after `required_registration_fraction` of instances are up and running. Valid values are between `0.0` and `1.0`. This field is updatable in place.
+* `required_registration_fraction` - (Required) The config setting to enable cluster creation or update to be successful only after `required_registration_fraction` of instances are up and running. Valid values are between `0.0` and `1.0`. This field is updatable in place.
 - - -
 
 <a name="nested_master_flexible_config"></a>The `cluster_config.master_flexible_config` block supports:
