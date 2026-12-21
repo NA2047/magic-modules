@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/containeranalysis"
 )
@@ -53,6 +54,36 @@ func TestAccContainerAnalysisNote_update(t *testing.T) {
 			},
 			{
 				Config: testAccContainerAnalysisNoteBasic(name, readableName2),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_analysis_note.note", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_analysis_note.note",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: fmt.Sprintf(`
+resource "google_container_analysis_note" "note" {
+  name = "tf-test-%s"
+  vulnerability_assessment {
+    product {
+      generic_uri = "https://example.com/products/example-product"
+    }
+    assessment {
+      vulnerability_id = "CVE-2024-0001"
+    }
+  }
+}
+`, name),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_analysis_note.note", plancheck.ResourceActionReplace),
+					},
+				},
 			},
 			{
 				ResourceName:      "google_container_analysis_note.note",
