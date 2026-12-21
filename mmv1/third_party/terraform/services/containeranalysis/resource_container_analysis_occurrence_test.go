@@ -289,6 +289,7 @@ resource "google_container_analysis_occurrence" "occurrence" {
 
 func bootstrapContainerAnalysisBuildNote(t *testing.T) string {
 	projectID := envvar.GetTestProjectFromEnv()
+	// Intentionally persistent shared BUILD note fixture (matching tf-bootstrap-binauthz-key1).
 	noteID := "tf-bootstrap-build-note"
 	noteName := fmt.Sprintf("projects/%s/notes/%s", projectID, noteID)
 
@@ -297,6 +298,9 @@ func bootstrapContainerAnalysisBuildNote(t *testing.T) string {
 	}
 
 	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return noteName
+	}
 
 	baseURL := strings.Replace(transport_tpg.BaseUrl(containeranalysis.Product, config), "/v1beta1/", "/v1/", 1)
 	getURL := baseURL + noteName
@@ -329,7 +333,7 @@ func bootstrapContainerAnalysisBuildNote(t *testing.T) string {
 		},
 	})
 	if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 409) {
-		t.Fatalf("Error creating bootstrapped build note %s: %s", noteName, err)
+		t.Fatalf("Error creating bootstrapped build note %s: %v", noteName, err)
 	}
 
 	return noteName
@@ -438,6 +442,15 @@ func TestAccContainerAnalysisOccurrence_buildIntotoStatementUpdate(t *testing.T)
 			},
 			{
 				Config:           testAccContainerAnalysisOccurrence_buildIntotoStatementUnsetBlocksWave1(context),
+				ConfigPlanChecks: updateCheck,
+			},
+			{
+				ResourceName:      "google_container_analysis_occurrence.occurrence",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccContainerAnalysisOccurrence_buildIntotoStatementMetadataFalseOnly(context),
 				ConfigPlanChecks: updateCheck,
 			},
 			{
@@ -775,6 +788,27 @@ resource "google_container_analysis_occurrence" "occurrence" {
       slsa_provenance {
         metadata {
           build_invocation_id = "inv-1-%{random_suffix}"
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerAnalysisOccurrence_buildIntotoStatementMetadataFalseOnly(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_occurrence" "occurrence" {
+  resource_uri = "https://gcr.io/tf-test-project/image-%{random_suffix}@sha256:3593cd4ac7d782d460dc86ba9870a3beaf81c8f5cdbcc8880bf9a5ef6af10c5a"
+  note_name    = "%{note_name}"
+
+  build {
+    intoto_statement {
+      type = "https://in-toto.io/Statement/v0.1"
+
+      slsa_provenance {
+        metadata {
+          reproducible = false
         }
       }
     }
