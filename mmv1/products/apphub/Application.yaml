@@ -231,7 +231,7 @@ properties:
     properties:
       - name: extendedMetadata
         type: Array
-        description: |-
+        description: |
           Additional metadata specific to the App Hub application.
           The key is a string that identifies the type of metadata and the value is
           the metadata contents specific to that type.
@@ -261,9 +261,8 @@ properties:
     properties:
       - name: type
         type: String
-        description: |-
+        description: |
           The type of the application.
           Possible values:
-          * `TYPE_UNSPECIFIED`
           * `AI_APPLICATION`
         output: true
