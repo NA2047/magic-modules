@@ -124,7 +124,7 @@ properties:
     output: true
   - name: gitProxyUri
     type: String
-    description: |-
+    description: |
       URI to access the linked repository through the Git proxy. This field
       is only populated if the Git proxy is enabled for the connection.
     output: true
