@@ -24,6 +24,7 @@ resource "google_dialogflow_cx_generator" "generator_2" {
   prompt_text {
     text = "Say goodbye to $city in $lang"
   }
+  depends_on = [google_dialogflow_cx_generator.generator_1]
 }
 
 resource "google_dialogflow_cx_flow" "{{$.PrimaryResourceId}}" {
